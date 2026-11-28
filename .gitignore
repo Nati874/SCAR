@@ -7,7 +7,7 @@ target/
 .classpath
 .project
 .settings/
-
+data/
 # Operating system files
 .DS_Store
 Thumbs.db

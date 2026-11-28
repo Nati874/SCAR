@@ -1,5 +1,4 @@
-package main.java.com.scar.service;
+package com.scar.service;
 
 public class AuthService {
-
 }
