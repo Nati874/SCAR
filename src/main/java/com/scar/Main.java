@@ -1,4 +1,4 @@
-package main.java.com.scar;
+package com.scar;
 
 import javafx.application.Application;
 import javafx.scene.Scene;

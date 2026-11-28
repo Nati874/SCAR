@@ -1,7 +1,13 @@
-package main.java.com.scar.model;
+package com.scar.model;
+import jakarta.persistence.*;
 
-public abstract class Room {
+@Entity
+@Table(name = "rooms")
+public class Room {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long roomId;
     protected String name;
     protected String block;
-    protected Equipment[] equipmentList;
+    protected com.scar.model.Equipment[] equipmentList;
 }
