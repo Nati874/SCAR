@@ -8,8 +8,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Inheritance;
 import jakarta.persistence.InheritanceType;
-import jakarta.persistence.Transient;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "rooms")
@@ -28,8 +33,12 @@ public class Room {
     @Column(name = "block", nullable = false, length = 80)
     protected String block;
 
-    @Transient
-    protected com.scar.model.Equipment[] equipmentList;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    protected ResourceStatus status = ResourceStatus.AVAILABLE;
+
+    @OneToMany(mappedBy = "room")
+    protected List<Equipment> equipmentList = new ArrayList<>();
 
     protected Room() {
     }
@@ -47,7 +56,27 @@ public class Room {
         return name;
     }
 
+    public void setName(String name) {
+        this.name = name;
+    }
+
     public String getBlock() {
         return block;
+    }
+
+    public void setBlock(String block) {
+        this.block = block;
+    }
+
+    public ResourceStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(ResourceStatus status) {
+        this.status = status;
+    }
+
+    public List<Equipment> getEquipmentList() {
+        return List.copyOf(equipmentList);
     }
 }

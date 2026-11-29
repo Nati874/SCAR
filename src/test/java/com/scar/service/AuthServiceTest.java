@@ -1,0 +1,98 @@
+package com.scar.service;
+
+import com.scar.model.AccountCredential;
+import com.scar.model.Action;
+import com.scar.model.Admin;
+import com.scar.model.Person;
+import com.scar.model.Student;
+import com.scar.repository.AccountCredentialRepository;
+import com.scar.repository.PersonRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class AuthServiceTest {
+    private PersonRepository personRepository;
+    private AccountCredentialRepository credentialRepository;
+    private AuthService authService;
+
+    @BeforeEach
+    void setUp() {
+        personRepository = mock(PersonRepository.class);
+        credentialRepository = mock(AccountCredentialRepository.class);
+        authService = new AuthService(personRepository, credentialRepository);
+    }
+
+    @Test
+    void registrationStoresNormalizedEmailAndOnlyPasswordHash() {
+        Student student = student("  Student@Example.edu  ", "STU-1");
+        when(personRepository.existsByEmailIgnoreCase("student@example.edu")).thenReturn(false);
+        when(personRepository.existsById("STU-1")).thenReturn(false);
+        when(personRepository.save(student)).thenReturn(student);
+        when(credentialRepository.save(any(AccountCredential.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        Person registered = authService.registerUser(student, "correct horse battery");
+
+        assertEquals("student@example.edu", registered.getEmail());
+        var savedCredential = org.mockito.ArgumentCaptor.forClass(AccountCredential.class);
+        verify(credentialRepository).save(savedCredential.capture());
+        assertTrue(savedCredential.getValue().getPasswordHash().startsWith("pbkdf2-sha256$"));
+        assertFalse(savedCredential.getValue().getPasswordHash().contains("correct horse battery"));
+    }
+
+    @Test
+    void loginReturnsUserOnlyForMatchingPassword() {
+        Student student = student("student@example.edu", "STU-2");
+        PasswordHasher hasher = new PasswordHasher();
+        AccountCredential credential = new AccountCredential(
+                student, hasher.hash("correct horse battery".toCharArray()));
+        when(personRepository.findByEmailIgnoreCase("student@example.edu"))
+                .thenReturn(Optional.of(student));
+        when(credentialRepository.findById("STU-2")).thenReturn(Optional.of(credential));
+
+        assertEquals(student, authService.login(" STUDENT@example.edu ", "correct horse battery"));
+        assertThrows(AuthenticationException.class,
+                () -> authService.login("student@example.edu", "incorrect password"));
+        assertThrows(AuthenticationException.class,
+                () -> authService.login("missing@example.edu", "incorrect password"));
+    }
+
+    @Test
+    void administratorOnlyPermissionsAreDerivedFromPersistedRole() {
+        Admin claimedAdmin = new Admin(
+                "Sample", null, "Admin", null, "admin@example.edu", "ADM-1");
+        Student persistedStudent = student("admin@example.edu", "ADM-1");
+        when(personRepository.findById("ADM-1")).thenReturn(Optional.of(persistedStudent));
+
+        assertFalse(authService.hasPermission(claimedAdmin, Action.ADD_ROOM));
+        assertFalse(authService.hasPermission(persistedStudent, Action.ADD_ROOM));
+        assertFalse(authService.hasPermission(persistedStudent, "madeUpAction"));
+    }
+
+    @Test
+    void registrationRejectsWeakPasswordsAndSelfRegistrationForPrivilegedRoles() {
+        assertThrows(IllegalArgumentException.class,
+                () -> authService.registerUser(student("student@example.edu", "STU-3"), "short"));
+        assertThrows(SecurityException.class,
+                () -> authService.registerUser(
+                        new Admin("Sample", null, "Admin", null, "admin@example.edu", "ADM-3"),
+                        "correct horse battery"));
+    }
+
+    private Student student(String email, String userId) {
+        return new Student("Sample", null, "Student", LocalDate.of(2004, 1, 1),
+                email, userId, 2, "Computer Science");
+    }
+}

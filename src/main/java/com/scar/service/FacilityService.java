@@ -1,8 +1,124 @@
 package com.scar.service;
-import com.scar.model.*;
 
+import com.scar.model.Action;
+import com.scar.model.Computer;
+import com.scar.model.Equipment;
+import com.scar.model.Laboratory;
+import com.scar.model.Person;
+import com.scar.model.ResourceStatus;
+import com.scar.model.Room;
+import com.scar.model.TimeSlot;
+import com.scar.repository.EquipmentRepository;
+import com.scar.repository.RoomRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
 public class FacilityService {
-    public void addRoom(Room room){
+    private final RoomRepository roomRepository;
+    private final EquipmentRepository equipmentRepository;
+    private final AuthService authService;
 
+    public FacilityService(RoomRepository roomRepository,
+                           EquipmentRepository equipmentRepository,
+                           AuthService authService) {
+        this.roomRepository = roomRepository;
+        this.equipmentRepository = equipmentRepository;
+        this.authService = authService;
+    }
+
+    @Transactional
+    public Room addRoom(Person actor, Room room) {
+        requirePermission(actor, Action.ADD_ROOM);
+        validateRoom(room);
+        room.setName(room.getName().trim());
+        room.setBlock(room.getBlock().trim());
+        return roomRepository.save(room);
+    }
+
+    @Transactional
+    public Room updateRoom(Person actor, Room room) {
+        requirePermission(actor, Action.UPDATE_ROOM);
+        validateRoom(room);
+        if (room.getRoomId() == null) {
+            throw new IllegalArgumentException("Room ID is required to update a room");
+        }
+
+        Room existing = roomRepository.findById(room.getRoomId())
+                .orElseThrow(() -> new IllegalArgumentException("Room does not exist"));
+        existing.setName(room.getName().trim());
+        existing.setBlock(room.getBlock().trim());
+        existing.setStatus(room.getStatus());
+        return roomRepository.save(existing);
+    }
+
+    @Transactional
+    public Computer addComputer(Person actor, long labId, Computer computer) {
+        requirePermission(actor, Action.ADD_COMPUTER);
+        if (computer == null) {
+            throw new IllegalArgumentException("Computer details are required");
+        }
+
+        Room room = roomRepository.findById(labId)
+                .orElseThrow(() -> new IllegalArgumentException("Laboratory does not exist"));
+        if (!(room instanceof Laboratory)) {
+            throw new IllegalArgumentException("Computers can only be assigned to a laboratory");
+        }
+
+        computer.setRoom(room);
+        return (Computer) equipmentRepository.save(computer);
+    }
+
+    /**
+     * Filters on the current room status. Reservation conflicts cannot be checked until
+     * reservation data is integrated.
+     */
+    @Transactional(readOnly = true)
+    public List<Room> getAvailableRooms(TimeSlot timeSlot) {
+        if (timeSlot == null) {
+            throw new IllegalArgumentException("A time slot is required");
+        }
+        return roomRepository.findAllByStatus(ResourceStatus.AVAILABLE);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Room> getAvailableRooms(Person actor, TimeSlot timeSlot) {
+        requirePermission(actor, Action.VIEW_AVAILABLE_ROOMS);
+        return getAvailableRooms(timeSlot);
+    }
+
+    @Transactional
+    public Equipment updateEquipmentStatus(Person actor, long equipmentId, ResourceStatus status) {
+        requirePermission(actor, Action.UPDATE_EQUIPMENT_STATUS);
+        if (status == null) {
+            throw new IllegalArgumentException("Equipment status is required");
+        }
+        Equipment equipment = equipmentRepository.findById(equipmentId)
+                .orElseThrow(() -> new IllegalArgumentException("Equipment does not exist"));
+        equipment.setStatus(status);
+        return equipmentRepository.save(equipment);
+    }
+
+    private void requirePermission(Person actor, Action action) {
+        if (!authService.hasPermission(actor, action)) {
+            throw new SecurityException("You do not have permission to " + action.name().toLowerCase());
+        }
+    }
+
+    private void validateRoom(Room room) {
+        if (room == null) {
+            throw new IllegalArgumentException("Room details are required");
+        }
+        if (room.getName() == null || room.getName().isBlank()) {
+            throw new IllegalArgumentException("Room name is required");
+        }
+        if (room.getBlock() == null || room.getBlock().isBlank()) {
+            throw new IllegalArgumentException("Room block is required");
+        }
+        if (room.getStatus() == null) {
+            throw new IllegalArgumentException("Room status is required");
+        }
     }
 }
