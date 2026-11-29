@@ -1,7 +1,7 @@
-package main.java.com.scar.model;
+package com.scar.model;
 
 public enum ResourceStatus {
     AVAILABLE,
     OCCUPIED,
-    UNDER_MAINTAINANCE
+    UNDER_MAINTENANCE
 }

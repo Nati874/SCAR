@@ -73,12 +73,12 @@ public abstract class Person {
         return userID;
     }
 
-    public void setBirth(LocalDate birth) {
-        this.birth = birth;
-    }
-
     public void setEmail(String email) {
         this.email = email;
+    }
+
+    public void setBirth(LocalDate birth) {
+        this.birth = birth;
     }
 
     public void setFirstName(String firstName) {

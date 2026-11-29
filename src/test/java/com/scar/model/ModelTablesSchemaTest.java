@@ -33,7 +33,10 @@ class ModelTablesSchemaTest {
             }
         }
 
-        assertEquals(Set.of("people", "students", "instructors", "admins", "rooms"), tables);
+        assertEquals(Set.of(
+                "people", "students", "instructors", "admins", "rooms",
+                "account_credentials", "equipment"
+        ), tables);
     }
 
     @Test
@@ -54,6 +57,9 @@ class ModelTablesSchemaTest {
                 .addAnnotatedClass(Room.class)
                 .addAnnotatedClass(LectureRoom.class)
                 .addAnnotatedClass(Laboratory.class)
+                .addAnnotatedClass(AccountCredential.class)
+                .addAnnotatedClass(Equipment.class)
+                .addAnnotatedClass(Computer.class)
                 .buildMetadata()
                 .buildSessionFactory()) {
             sessionFactory.inTransaction(session -> {
@@ -66,8 +72,19 @@ class ModelTablesSchemaTest {
                 session.persist(new Admin(
                         "Dawit", null, "Kebede", null,
                         "dawit@example.edu", "ADM-100"));
-                session.persist(new LectureRoom("Lecture Room 204", "Block A"));
-                session.persist(new Laboratory("Computing Lab 1", "Block B"));
+                LectureRoom lectureRoom = new LectureRoom("Lecture Room 204", "Block A");
+                Laboratory laboratory = new Laboratory("Computing Lab 1", "Block B");
+                session.persist(lectureRoom);
+                session.persist(laboratory);
+                session.persist(new AccountCredential(
+                        session.getReference(Person.class, "STU-100"),
+                        "pbkdf2-sha256$310000$c2FsdC1mb3ItdGVzdC0x$AA=="));
+                session.persist(new Computer("Desktop 1", "OptiPlex", true, LocalDate.now()));
+                Computer computer = session.createQuery(
+                                "from Computer where name = :name", Computer.class)
+                        .setParameter("name", "Desktop 1")
+                        .getSingleResult();
+                computer.setRoom(laboratory);
             });
 
             sessionFactory.inTransaction(session -> {
@@ -84,6 +101,11 @@ class ModelTablesSchemaTest {
                 }
                 assertTrue(roomTypes.contains(LectureRoom.class));
                 assertTrue(roomTypes.contains(Laboratory.class));
+                Computer computer = session.createQuery(
+                                "from Computer where name = :name", Computer.class)
+                        .setParameter("name", "Desktop 1")
+                        .getSingleResult();
+                assertEquals("Computing Lab 1", computer.getRoom().getName());
             });
         } finally {
             StandardServiceRegistryBuilder.destroy(registry);
