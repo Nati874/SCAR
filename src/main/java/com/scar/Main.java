@@ -1,21 +1,229 @@
 package com.scar;
 
 import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.image.PixelReader;
+import javafx.scene.image.WritableImage;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 public class Main extends Application {
+    private static final double SCREEN_WIDTH = 925;
+    private static final double SCREEN_HEIGHT = 542;
+    private static final String NAVY = "#293748";
+    private static final String CORAL = "#FF766B";
 
     @Override
     public void start(Stage primaryStage) {
-        Label label = new Label("SCAR Application Running. Test 1");
-        Scene scene = new Scene(new StackPane(label), 600, 400);
+        Image illustration = loadIllustration();
+        BorderPane page = createLoginPage(illustration);
+        Scene scene = new Scene(page, SCREEN_WIDTH, SCREEN_HEIGHT);
 
-        primaryStage.setTitle("SCAR");
+        primaryStage.setTitle("SCAR | Log In");
         primaryStage.setScene(scene);
+        primaryStage.setMinWidth(800);
+        primaryStage.setMinHeight(500);
         primaryStage.show();
+
+        Path screenshotPath = getScreenshotPath();
+        if (screenshotPath != null) {
+            Platform.runLater(() -> {
+                try {
+                    saveScreenshot(scene, screenshotPath);
+                } catch (IOException exception) {
+                    throw new IllegalStateException("Could not save login screen screenshot", exception);
+                } finally {
+                    Platform.exit();
+                }
+            });
+        }
+    }
+
+    private BorderPane createLoginPage(Image illustration) {
+        Label logo = new Label("SCAR");
+        logo.setFont(Font.font("Georgia", FontWeight.BOLD, 38));
+        logo.setTextFill(Color.web(NAVY));
+
+        Label heading = new Label("Log In");
+        heading.setFont(Font.font("Georgia", FontWeight.BOLD, 36));
+        heading.setTextFill(Color.web(CORAL));
+
+        Region spacer = new Region();
+        HBox header = new HBox(logo, spacer, heading);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setSpacing(0);
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        header.setPadding(new Insets(0, 0, 12, 0));
+
+        ImageView imageView = new ImageView(illustration);
+        imageView.setFitWidth(365);
+        imageView.setFitHeight(365);
+        imageView.setPreserveRatio(true);
+        imageView.setSmooth(true);
+        imageView.setAccessibleText("Illustration of a person signing in");
+
+        StackPane illustrationPane = new StackPane(imageView);
+        illustrationPane.setMinWidth(300);
+        HBox.setHgrow(illustrationPane, Priority.ALWAYS);
+
+        VBox form = createLoginForm();
+        form.setPrefWidth(444);
+        form.setMaxWidth(444);
+        HBox.setHgrow(form, Priority.ALWAYS);
+
+        HBox content = new HBox(28, illustrationPane, form);
+        content.setAlignment(Pos.CENTER);
+
+        BorderPane page = new BorderPane();
+        page.setTop(header);
+        page.setCenter(content);
+        page.setPadding(new Insets(28, 48, 30, 62));
+        page.setStyle("-fx-background-color: #d9d9d9;");
+        return page;
+    }
+
+    private VBox createLoginForm() {
+        Label emailLabel = new Label("Email");
+        TextField emailField = new TextField();
+        emailField.setPromptText("name@email.com");
+        emailField.setAccessibleText("Email address");
+        styleInput(emailField);
+
+        Label passwordLabel = new Label("Password");
+        PasswordField passwordField = new PasswordField();
+        passwordField.setPromptText("Enter your password");
+        passwordField.setAccessibleText("Password");
+        styleInput(passwordField);
+
+        Label feedback = new Label();
+        feedback.setWrapText(true);
+        feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 13px;");
+
+        CheckBox instructorCheckBox = new CheckBox("Instructor");
+        instructorCheckBox.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 16px;");
+
+        Button loginButton = new Button("Log In");
+        loginButton.setPrefSize(350, 78);
+        loginButton.setMaxWidth(350);
+        loginButton.setStyle(
+                "-fx-background-color: " + NAVY + ";"
+                        + "-fx-text-fill: white;"
+                        + "-fx-font-size: 30px;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-background-radius: 12px;"
+                        + "-fx-cursor: hand;"
+        );
+        loginButton.setOnAction(event -> {
+            String email = emailField.getText().trim();
+            if (email.isEmpty() || passwordField.getText().isEmpty()) {
+                feedback.setText("Enter your email and password to continue.");
+            } else if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                feedback.setText("Enter a valid email address.");
+            } else {
+                feedback.setText("Authentication is not connected yet.");
+            }
+        });
+
+        VBox form = new VBox(10,
+                emailLabel, emailField,
+                passwordLabel, passwordField,
+                instructorCheckBox, feedback, loginButton
+        );
+        form.setAlignment(Pos.CENTER_LEFT);
+        form.setFillWidth(true);
+        form.setPadding(new Insets(0, 0, 0, 0));
+        emailLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 18px;");
+        passwordLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 18px;");
+        emailField.setMaxWidth(Double.MAX_VALUE);
+        passwordField.setMaxWidth(Double.MAX_VALUE);
+        VBox.setMargin(passwordLabel, new Insets(5, 0, 0, 0));
+        VBox.setMargin(instructorCheckBox, new Insets(8, 0, 0, 0));
+        VBox.setMargin(loginButton, new Insets(8, 0, 0, 0));
+        return form;
+    }
+
+    private void styleInput(TextField field) {
+        field.setPrefHeight(64);
+        field.setStyle(
+                "-fx-background-color: white;"
+                        + "-fx-background-radius: 12px;"
+                        + "-fx-border-color: transparent;"
+                        + "-fx-prompt-text-fill: #9aa2aa;"
+                        + "-fx-font-size: 17px;"
+                        + "-fx-padding: 0 16px;"
+        );
+    }
+
+    private Image loadIllustration() {
+        try (InputStream stream = Main.class.getResourceAsStream("/images/sign-in-pana.png")) {
+            if (stream == null) {
+                throw new IllegalStateException("Missing login illustration: /images/sign-in-pana.png");
+            }
+            return new Image(stream);
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not load login illustration", exception);
+        }
+    }
+
+    private Path getScreenshotPath() {
+        String[] arguments = getParameters().getRaw().toArray(new String[0]);
+        for (int index = 0; index < arguments.length; index++) {
+            if ("--screenshot".equals(arguments[index])) {
+                if (index + 1 >= arguments.length) {
+                    throw new IllegalArgumentException("--screenshot requires an output path");
+                }
+                return Path.of(arguments[index + 1]);
+            }
+        }
+        return null;
+    }
+
+    private void saveScreenshot(Scene scene, Path path) throws IOException {
+        int width = (int) SCREEN_WIDTH;
+        int height = (int) SCREEN_HEIGHT;
+        WritableImage snapshot = scene.snapshot(new WritableImage(width, height));
+        PixelReader reader = snapshot.getPixelReader();
+        BufferedImage screenshot = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        int[] row = new int[width];
+        for (int y = 0; y < height; y++) {
+            reader.getPixels(0, y, width, 1,
+                    javafx.scene.image.PixelFormat.getIntArgbInstance(), row, 0, width);
+            screenshot.setRGB(0, y, width, 1, row, 0, width);
+        }
+
+        Path parent = path.toAbsolutePath().getParent();
+        if (parent != null) {
+            Files.createDirectories(parent);
+        }
+        if (!ImageIO.write(screenshot, "png", path.toFile())) {
+            throw new IOException("No PNG writer is available");
+        }
+        System.out.println("Saved login screen screenshot to " + path.toAbsolutePath());
     }
 
     public static void main(String[] args) {
