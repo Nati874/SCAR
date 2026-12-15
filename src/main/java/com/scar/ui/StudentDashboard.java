@@ -1,5 +1,10 @@
 package com.scar.ui;
 
+import javafx.animation.FadeTransition;
+import javafx.animation.Interpolator;
+import javafx.animation.ParallelTransition;
+import javafx.animation.ScaleTransition;
+import javafx.animation.TranslateTransition;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -20,9 +25,11 @@ import javafx.scene.shape.FillRule;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.util.Duration;
 
 import java.io.InputStream;
 import java.util.EnumMap;
+import java.util.IdentityHashMap;
 import java.util.Map;
 
 public class StudentDashboard extends BorderPane {
@@ -37,8 +44,10 @@ public class StudentDashboard extends BorderPane {
     private final BorderPane content = new BorderPane();
     private final VBox pageContent = new VBox(18);
     private final Map<Section, Button> navigationButtons = new EnumMap<>(Section.class);
+    private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
     private final Label searchFeedback = new Label();
     private Section activeSection = Section.HOME;
+    private ParallelTransition sectionTransition;
 
     public StudentDashboard() {
         setStyle("-fx-background-color: " + BACKGROUND + ";");
@@ -96,11 +105,26 @@ public class StudentDashboard extends BorderPane {
         button.setAccessibleText(section.label);
         button.setStyle(navigationStyle(section == activeSection));
         button.setOnAction(event -> showSection(section));
+        button.setOnMouseEntered(event -> {
+            if (section != activeSection) {
+                button.setStyle(navigationStyle(false, true));
+            }
+            animateHover(button, 1.015, 3, 0);
+        });
+        button.setOnMouseExited(event -> {
+            button.setStyle(navigationStyle(section == activeSection));
+            animateHover(button, 1, 0, 0);
+        });
         return button;
     }
 
     private String navigationStyle(boolean active) {
-        return "-fx-background-color: " + (active ? "#111111" : "transparent") + ";"
+        return navigationStyle(active, false);
+    }
+
+    private String navigationStyle(boolean active, boolean hovered) {
+        String background = active ? "#111111" : hovered ? "#39485A" : "transparent";
+        return "-fx-background-color: " + background + ";"
                 + "-fx-background-radius: 22;"
                 + "-fx-text-fill: white;"
                 + "-fx-font-size: 15px;"
@@ -140,12 +164,14 @@ public class StudentDashboard extends BorderPane {
         settings.setAccessibleText("Open profile and settings");
         settings.setStyle("-fx-background-color: transparent; -fx-cursor: hand;");
         settings.setOnAction(event -> showSection(Section.PROFILE));
+        addHoverAnimation(settings, 1.12, 0, 0);
 
         StackPane avatar = new StackPane(
                 new Circle(21, Color.WHITE),
                 styledLabel("N", 16, NAVY, true)
         );
         avatar.setAccessibleText("Sample student profile");
+        addHoverAnimation(avatar, 1.08, 0, -2);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -162,12 +188,52 @@ public class StudentDashboard extends BorderPane {
     }
 
     private void showSection(Section section) {
+        boolean firstSection = pageContent.getChildren().isEmpty();
+        if (!firstSection && section == activeSection) {
+            return;
+        }
+
         activeSection = section;
         navigationButtons.forEach((item, button) ->
                 button.setStyle(navigationStyle(item == activeSection)));
-        pageContent.getChildren().setAll(section == Section.HOME
-                ? createHomePage()
-                : createSectionPage(section));
+        if (firstSection) {
+            pageContent.getChildren().setAll(createPage(section));
+            return;
+        }
+
+        if (sectionTransition != null) {
+            sectionTransition.stop();
+        }
+        pageContent.setDisable(true);
+
+        FadeTransition fadeOut = new FadeTransition(Duration.millis(130), pageContent);
+        fadeOut.setToValue(0);
+        TranslateTransition slideOut = new TranslateTransition(Duration.millis(150), pageContent);
+        slideOut.setToY(-8);
+        sectionTransition = new ParallelTransition(fadeOut, slideOut);
+        sectionTransition.setInterpolator(Interpolator.EASE_BOTH);
+        sectionTransition.setOnFinished(event -> {
+            pageContent.getChildren().setAll(createPage(section));
+            pageContent.setOpacity(0);
+            pageContent.setTranslateY(10);
+
+            FadeTransition fadeIn = new FadeTransition(Duration.millis(220), pageContent);
+            fadeIn.setToValue(1);
+            TranslateTransition slideIn = new TranslateTransition(Duration.millis(220), pageContent);
+            slideIn.setToY(0);
+            sectionTransition = new ParallelTransition(fadeIn, slideIn);
+            sectionTransition.setInterpolator(Interpolator.EASE_OUT);
+            sectionTransition.setOnFinished(finishEvent -> {
+                pageContent.setDisable(false);
+                sectionTransition = null;
+            });
+            sectionTransition.play();
+        });
+        sectionTransition.play();
+    }
+
+    private Node createPage(Section section) {
+        return section == Section.HOME ? createHomePage() : createSectionPage(section);
     }
 
     private VBox createHomePage() {
@@ -230,6 +296,7 @@ public class StudentDashboard extends BorderPane {
                 "-fx-background-color: " + CORAL + ";"
                         + "-fx-background-radius: 22;"
         );
+        addHoverAnimation(card, 1.025, 0, -4);
         return card;
     }
 
@@ -250,6 +317,7 @@ public class StudentDashboard extends BorderPane {
                 "-fx-background-color: #2865B1;"
                         + "-fx-background-radius: 20;"
         );
+        addHoverAnimation(card, 1.02, 0, -4);
         return card;
     }
 
@@ -266,6 +334,7 @@ public class StudentDashboard extends BorderPane {
         card.setMinHeight(180);
         card.setStyle(CARD_STYLE);
         HBox.setHgrow(card, Priority.ALWAYS);
+        addHoverAnimation(card, 1.015, 0, -3);
         return card;
     }
 
@@ -307,8 +376,37 @@ public class StudentDashboard extends BorderPane {
                         + "-fx-font-weight: bold;"
                         + "-fx-cursor: hand;"
         );
+        addHoverAnimation(button, 1.035, 0, -2);
         button.setOnAction(event -> action.run());
         return button;
+    }
+
+    private void addHoverAnimation(Node node, double scale, double translateX, double translateY) {
+        node.setOnMouseEntered(event -> animateHover(node, scale, translateX, translateY));
+        node.setOnMouseExited(event -> animateHover(node, 1, 0, 0));
+    }
+
+    private void animateHover(Node node, double scale, double translateX, double translateY) {
+        ParallelTransition current = hoverTransitions.get(node);
+        if (current != null) {
+            current.stop();
+        }
+
+        ScaleTransition scaleTransition = new ScaleTransition(Duration.millis(150), node);
+        scaleTransition.setToX(scale);
+        scaleTransition.setToY(scale);
+        scaleTransition.setInterpolator(Interpolator.EASE_BOTH);
+
+        TranslateTransition translateTransition =
+                new TranslateTransition(Duration.millis(150), node);
+        translateTransition.setToX(translateX);
+        translateTransition.setToY(translateY);
+        translateTransition.setInterpolator(Interpolator.EASE_BOTH);
+
+        ParallelTransition transition = new ParallelTransition(scaleTransition, translateTransition);
+        hoverTransitions.put(node, transition);
+        transition.setOnFinished(event -> hoverTransitions.remove(node, transition));
+        transition.play();
     }
 
     private ImageView imageView(String resourcePath, String description) {
