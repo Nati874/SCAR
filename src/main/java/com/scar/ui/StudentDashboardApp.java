@@ -2,9 +2,11 @@ package com.scar.ui;
 
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import javax.imageio.ImageIO;
@@ -24,14 +26,20 @@ public final class StudentDashboardApp {
     public static class Dashboard extends Application {
         private static final double SCREEN_WIDTH = 1100;
         private static final double SCREEN_HEIGHT = 810;
+        private static final double AVAILABLE_SCREEN_RATIO = 0.9;
 
         @Override
         public void start(Stage primaryStage) {
-            Scene scene = new Scene(new StudentDashboard(), SCREEN_WIDTH, SCREEN_HEIGHT);
+            Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
+            double width = Math.min(SCREEN_WIDTH, screenBounds.getWidth() * AVAILABLE_SCREEN_RATIO);
+            double height = Math.min(SCREEN_HEIGHT, screenBounds.getHeight() * AVAILABLE_SCREEN_RATIO);
+            Scene scene = new Scene(new StudentDashboard(), width, height);
             primaryStage.setTitle("SCAR | Student Dashboard");
-            primaryStage.setMinWidth(900);
-            primaryStage.setMinHeight(680);
+            primaryStage.setMinWidth(Math.min(900, width));
+            primaryStage.setMinHeight(Math.min(680, height));
             primaryStage.setScene(scene);
+            primaryStage.setX(screenBounds.getMinX() + (screenBounds.getWidth() - width) / 2);
+            primaryStage.setY(screenBounds.getMinY() + (screenBounds.getHeight() - height) / 2);
             primaryStage.show();
 
             Path screenshotPath = getScreenshotPath();
