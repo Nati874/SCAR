@@ -10,6 +10,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -43,6 +44,7 @@ public class StudentDashboard extends BorderPane {
 
     private final BorderPane content = new BorderPane();
     private final VBox pageContent = new VBox(18);
+    private final ScrollPane pageScroll = new ScrollPane(pageContent);
     private final Map<Section, Button> navigationButtons = new EnumMap<>(Section.class);
     private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
     private final Label searchFeedback = new Label();
@@ -55,8 +57,12 @@ public class StudentDashboard extends BorderPane {
         setCenter(content);
         content.setStyle("-fx-background-color: " + BACKGROUND + ";");
         content.setTop(createToolbar());
-        content.setCenter(pageContent);
-        BorderPane.setMargin(pageContent, new Insets(8, 34, 30, 34));
+        pageScroll.setFitToWidth(true);
+        pageScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        pageScroll.setPannable(true);
+        pageScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        content.setCenter(pageScroll);
+        BorderPane.setMargin(pageScroll, new Insets(8, 34, 30, 34));
         showSection(Section.HOME);
     }
 
@@ -198,6 +204,7 @@ public class StudentDashboard extends BorderPane {
                 button.setStyle(navigationStyle(item == activeSection)));
         if (firstSection) {
             pageContent.getChildren().setAll(createPage(section));
+            pageScroll.setVvalue(0);
             return;
         }
 
@@ -214,6 +221,7 @@ public class StudentDashboard extends BorderPane {
         sectionTransition.setInterpolator(Interpolator.EASE_BOTH);
         sectionTransition.setOnFinished(event -> {
             pageContent.getChildren().setAll(createPage(section));
+            pageScroll.setVvalue(0);
             pageContent.setOpacity(0);
             pageContent.setTranslateY(10);
 
