@@ -7,11 +7,13 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.sql.SQLException;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FlywayMigrationTest {
@@ -19,11 +21,11 @@ class FlywayMigrationTest {
     private static final String MIGRATION_LOCATION = "classpath:db/migration";
 
     @Test
-    void freshDatabaseAppliesCoreBaseline() throws Exception {
+    void freshDatabaseAppliesCoreMigrations() throws Exception {
         String url = "jdbc:h2:mem:scar_flyway_fresh;DB_CLOSE_DELAY=-1";
         MigrateResult result = flyway(url).migrate();
 
-        assertEquals(1, result.migrationsExecuted);
+        assertEquals(2, result.migrationsExecuted);
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
                 "account_credentials", "equipment", "flyway_schema_history"
@@ -59,7 +61,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
-        assertEquals(0, result.migrationsExecuted);
+        assertEquals(1, result.migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "sa", "");
              var statement = connection.createStatement();
              var resultSet = statement.executeQuery("""
@@ -73,6 +75,29 @@ class FlywayMigrationTest {
             assertEquals("legacy@example.edu", resultSet.getString("email"));
             assertEquals("Computer Science", resultSet.getString("major"));
             assertEquals("existing-hash", resultSet.getString("password_hash"));
+        }
+    }
+
+    @Test
+    void coreConstraintsRejectUnknownDiscriminatorsAndStatuses() throws Exception {
+        String url = "jdbc:h2:mem:scar_flyway_constraints;DB_CLOSE_DELAY=-1";
+        flyway(url).migrate();
+
+        try (var connection = DriverManager.getConnection(url, "sa", "");
+             var statement = connection.createStatement()) {
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO people (user_id, person_type, first_name, last_name, email)
+                    VALUES ('UNKNOWN-1', 'UNKNOWN', 'Invalid', 'Role', 'invalid-role@example.edu')
+                    """));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status)
+                    VALUES ('LECTURE_ROOM', 'Invalid status room', 'Block X', 'UNKNOWN')
+                    """));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO equipment (
+                        equipment_type, name, type, is_functional, status
+                    ) VALUES ('COMPUTER', 'Invalid status computer', 'COMPUTER', TRUE, 'UNKNOWN')
+                    """));
         }
     }
 
