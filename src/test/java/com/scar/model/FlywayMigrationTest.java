@@ -25,10 +25,10 @@ class FlywayMigrationTest {
         String url = "jdbc:h2:mem:scar_flyway_fresh;DB_CLOSE_DELAY=-1";
         MigrateResult result = flyway(url).migrate();
 
-        assertEquals(2, result.migrationsExecuted);
+        assertEquals(3, result.migrationsExecuted);
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
-                "account_credentials", "equipment", "flyway_schema_history"
+                "account_credentials", "equipment", "reservations", "flyway_schema_history"
         ), tableNames(url));
     }
 
@@ -61,7 +61,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
-        assertEquals(1, result.migrationsExecuted);
+        assertEquals(2, result.migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "sa", "");
              var statement = connection.createStatement();
              var resultSet = statement.executeQuery("""
@@ -98,6 +98,64 @@ class FlywayMigrationTest {
                         equipment_type, name, type, is_functional, status
                     ) VALUES ('COMPUTER', 'Invalid status computer', 'COMPUTER', TRUE, 'UNKNOWN')
                     """));
+        }
+    }
+
+    @Test
+    void reservationConstraintsRejectInvalidTargetsReferencesIntervalsAndStatuses() throws Exception {
+        String url = "jdbc:h2:mem:scar_flyway_reservation_constraints;DB_CLOSE_DELAY=-1";
+        flyway(url).migrate();
+
+        try (var connection = DriverManager.getConnection(url, "sa", "");
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO people (user_id, person_type, first_name, last_name, email)
+                    VALUES ('STU-RESERVATION', 'STUDENT', 'Test', 'Student', 'reservation@example.edu')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status)
+                    VALUES ('LABORATORY', 'Test lab', 'Block A', 'AVAILABLE')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO equipment (equipment_type, name, type, is_functional, status)
+                    VALUES ('COMPUTER', 'Test workstation', 'COMPUTER', TRUE, 'AVAILABLE')
+                    """);
+            long roomId;
+            try (var resultSet = statement.executeQuery("SELECT room_id FROM rooms")) {
+                assertTrue(resultSet.next());
+                roomId = resultSet.getLong(1);
+            }
+            long equipmentId;
+            try (var resultSet = statement.executeQuery("SELECT equipment_id FROM equipment")) {
+                assertTrue(resultSet.next());
+                equipmentId = resultSet.getLong(1);
+            }
+
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO reservations (user_id, start_time, end_time)
+                    VALUES ('STU-RESERVATION', TIMESTAMP '2026-01-01 10:00:00',
+                            TIMESTAMP '2026-01-01 11:00:00')
+                    """));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO reservations (user_id, room_id, start_time, end_time)
+                    VALUES ('STU-RESERVATION', %d, TIMESTAMP '2026-01-01 11:00:00',
+                            TIMESTAMP '2026-01-01 10:00:00')
+                    """.formatted(roomId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO reservations (user_id, room_id, equipment_id, start_time, end_time)
+                    VALUES ('STU-RESERVATION', %d, %d, TIMESTAMP '2026-01-01 10:00:00',
+                            TIMESTAMP '2026-01-01 11:00:00')
+                    """.formatted(roomId, equipmentId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO reservations (user_id, room_id, start_time, end_time)
+                    VALUES ('UNKNOWN-PERSON', %d, TIMESTAMP '2026-01-01 10:00:00',
+                            TIMESTAMP '2026-01-01 11:00:00')
+                    """.formatted(roomId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO reservations (user_id, room_id, start_time, end_time, status)
+                    VALUES ('STU-RESERVATION', %d, TIMESTAMP '2026-01-01 10:00:00',
+                            TIMESTAMP '2026-01-01 11:00:00', 'UNKNOWN')
+                    """.formatted(roomId)));
         }
     }
 
