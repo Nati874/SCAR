@@ -1,4 +1,4 @@
--- SCAR model schema: people and rooms only.
+-- SCAR baseline schema: people, rooms, and equipment.
 
 CREATE TABLE people (
     user_id VARCHAR(64) NOT NULL,
