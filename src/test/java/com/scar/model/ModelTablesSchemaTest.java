@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ModelTablesSchemaTest {
     @Test
-    void documentedSchemaCreatesOnlyPeopleAndRoomTables() throws Exception {
+    void documentedSchemaCreatesAllCoreTables() throws Exception {
         Set<String> tables = new HashSet<>();
 
         try (var connection = DriverManager.getConnection("jdbc:h2:mem:scar_documented_schema");
