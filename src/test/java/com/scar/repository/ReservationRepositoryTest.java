@@ -92,6 +92,25 @@ class ReservationRepositoryTest {
                 start.plusHours(1), start.plusHours(2)));
     }
 
+    @Test
+    void checkedInReservationsBlockUntilCheckedOut() {
+        Student student = persistStudent();
+        Laboratory room = persistRoom();
+        LocalDateTime start = LocalDateTime.of(2026, 3, 10, 10, 0);
+        Reservation reservation = reservationRepository.saveAndFlush(
+                new Reservation(student, room, null, new TimeSlot(start, start.plusHours(1))));
+
+        reservation.checkIn();
+        reservationRepository.saveAndFlush(reservation);
+        assertTrue(reservationRepository.existsRoomOverlap(
+                room.getRoomId(), BLOCKING_STATUSES, start, start.plusHours(1)));
+
+        reservation.checkOut();
+        reservationRepository.saveAndFlush(reservation);
+        assertFalse(reservationRepository.existsRoomOverlap(
+                room.getRoomId(), BLOCKING_STATUSES, start, start.plusHours(1)));
+    }
+
     private Student persistStudent() {
         Student student = new Student(
                 "Test", null, "Student", LocalDate.of(2000, 1, 1),
