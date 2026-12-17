@@ -10,23 +10,29 @@ The current relational model persists:
 | `account_credentials` | One password hash per person, keyed by `user_id`. |
 | `rooms` | Rooms, laboratories, and lecture rooms, distinguished by `room_type`. |
 | `equipment` | Equipment and computer records, distinguished by `equipment_type`; an optional `room_id` assigns equipment to a room. |
+| `reservations` | One person books either one room or one equipment item for a time interval, with check-in/check-out/cancellation status. |
 
-This matches the current JPA inheritance mappings and `docs/schema/model_tables.sql`. Reservations and fault reports are not yet represented in the database. Those tables should be designed in a later change after their domain rules are checked against the project proposal; this baseline intentionally does not invent those rules.
+The person, room, and equipment mappings follow the current JPA inheritance model. `docs/schema/model_tables.sql` is the pre-Flyway V1 baseline fixture; later schema versions live in the migration directory. Fault reports are not yet represented.
 
 ## Schema ownership
 
 Flyway versioned migrations are the source of truth for creating and evolving database structures. Hibernate validates the migrated schema and must not silently update it. Keep the documented SQL and integration tests aligned with the migrations.
 
-`V1__baseline_core_schema.sql` describes the existing seven-table schema for new installations. Existing local databases created before Flyway is introduced must be backed up and explicitly baselined at version `1`; do not run the V1 create-table migration over them or discard/recreate their data. The opt-in `legacy-db-baseline` Spring profile enables that one-time baseline. Use it only after confirming the database contains the expected existing SCAR tables, then restart without that profile. Never enable automatic baselining for an unknown or production database.
+`V1__baseline_core_schema.sql` describes the existing seven-table schema for new installations. V2 adds core checks and indexes; V3 creates reservations. Existing local databases created before Flyway is introduced must be backed up and explicitly baselined at version `1`; do not run the V1 create-table migration over them or discard/recreate their data. The opt-in `legacy-db-baseline` Spring profile enables that one-time baseline. Use it only after confirming the database contains the expected existing SCAR tables, then restart without that profile. Never enable automatic baselining for an unknown or production database.
 
 For an existing local database, stop the application and back up the complete H2 database files first. From the project root, activate `legacy-db-baseline` for one startup (`$env:SPRING_PROFILES_ACTIVE = "legacy-db-baseline"` in PowerShell, then run the backend). After Flyway records baseline version 1 successfully, stop the application, clear that environment variable (`Remove-Item Env:SPRING_PROFILES_ACTIVE`), and restart normally. This profile marks the existing schema as V1; it does not create missing legacy tables or repair schema drift. If Flyway or JPA validation fails, restore the backup and investigate instead of deleting the database.
 
 For every migration, verify both a clean database and an upgrade from a copy of the previous schema. Migrations should be additive and forward-only; investigate existing rows before adding constraints that could reject them.
 
-## Decisions to confirm before reservation and fault-report migrations
+## Reservation rules derived from the proposal
 
-- Which resource types may be reserved, and whether one reservation can target more than one resource.
-- Time-zone convention and whether reservations store absolute instants or local campus times.
-- Reservation lifecycle, cancellation rules, and how availability conflicts are prevented under concurrent requests.
+- A reservation targets exactly one room or one equipment item; equipment reservations represent computer/workstation seats.
+- Store campus-local date/time values, matching the existing `TimeSlot` type and single-campus scope.
+- Statuses are `RESERVED`, `CHECKED_IN`, `CHECKED_OUT`, and `CANCELLED`; only reserved/in-use bookings block a time interval.
+- Use half-open intervals `[start, end)`, so back-to-back bookings do not conflict. Detect overlap with `existing.start < requested.end && existing.end > requested.start`.
+- Database checks protect valid ranges, status values, and the one-target rule. Preventing concurrent overlapping inserts requires a transactional application-level resource lock; an overlap query alone is not a concurrency guarantee.
+
+## Decisions still to confirm
+
 - Fault-report lifecycle, required reporter/resource relationships, and whether reports can exist without an assigned resource.
 - Which deployment database (if any) must be supported beyond the current H2 local/test setup.
