@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Roadmap:** 10/20 items implemented (50%). Items 1–5 are pushed; items 6–10 are committed locally and not pushed.
+- **Roadmap:** 10/20 items implemented (50%). Items 1–10 are pushed to `origin/main`.
 - **Estimated completion:** schema ~70%, configuration ~60%, combined ~65%. These are scope-based estimates, not measured metrics; the combined figure reflects the remaining reservation, fault-report, testing, and configuration work.
 - **Verification:** full Maven test suite passes: 21 tests, 0 failures/errors.
 
@@ -16,7 +16,7 @@ Items 1–5 are on `main` and `origin/main`:
 4. Test fresh and legacy migrations — `da352c2`
 5. Validate the migrated schema at application startup — `08f7155`
 
-Items 6–10 are in five local commits, not pushed. The first three were authored/committed as Guluma14; the last two as Gech1010:
+Items 6–10 were pushed in five commits. The first three were authored/committed as Guluma14; the last two as Gech1010:
 
 6. Harden core constraints/indexes — V2; `84fad98`, “Make the core tables a bit safer” (Guluma14).
 7. Model reservation lifecycle — entity and status; `ba0c518`, “Add reservations to the database” (Guluma14).
