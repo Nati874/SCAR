@@ -19,7 +19,7 @@ SCAR/
 │   │   │   ├── service/          # Business rules and use cases
 │   │   │   ├── ui/               # User interface and presentation flow
 │   │   │   └── util/             # Shared utilities
-│   │   └── resources/            # Runtime configuration and static resources
+│   │   └── resources/            # Runtime configuration, images, and static resources
 │   └── test/java/com/scar/       # Automated tests
 └── pom.xml                       # Maven project configuration
 ```
@@ -39,7 +39,11 @@ SCAR/
 
 ## Status
 
-Project structure only. No application implementation has been added yet.
+The JavaFX login screen authenticates against persisted accounts through the backend authentication service. The student dashboard's reservation and status information still uses sample data.
+
+Run the login screen with `mvn javafx:run` (or the shared **SCAR Login (JavaFX)** Maven run configuration in IntelliJ). It starts the non-web Spring backend context automatically. This uses the JavaFX Maven plugin to set up the JavaFX runtime module path; a plain IntelliJ Application configuration may omit it. Run the student dashboard with `mvn javafx:run -Djavafx.mainClass=com.scar.ui.StudentDashboardApp`, and start the backend without the UI with `mvn spring-boot:run` or `com.scar.ScarApplication`.
+
+Authentication and facility services persist people, credentials, rooms, and equipment through Spring Data repositories. Passwords are stored as salted PBKDF2 hashes; room availability currently reflects resource status only and does not check reservation conflicts.
 
 ## Project Team
 - Beamlak Siraw Asmare
@@ -48,4 +52,3 @@ Project structure only. No application implementation has been added yet.
 - Miraj Abdenur Ahmed
 - Nardos Takele
 - Nathnael Ayizohibel Adamu 
-

@@ -1,7 +1,12 @@
 package com.scar;
 
+import com.scar.model.Instructor;
+import com.scar.model.Person;
+import com.scar.service.AuthenticationException;
+import com.scar.service.AuthService;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
@@ -24,6 +29,11 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -45,6 +55,19 @@ public final class Main {
         private static final double SCREEN_HEIGHT = 542;
         private static final String NAVY = "#293748";
         private static final String CORAL = "#FF766B";
+        private static final Logger LOGGER = LoggerFactory.getLogger(LoginScreen.class);
+
+        private ConfigurableApplicationContext applicationContext;
+        private AuthService authService;
+
+        @Override
+        public void init() {
+            applicationContext = new SpringApplicationBuilder(ScarApplication.class)
+                    .web(WebApplicationType.NONE)
+                    .headless(false)
+                    .run();
+            authService = applicationContext.getBean(AuthService.class);
+        }
 
         @Override
         public void start(Stage primaryStage) {
@@ -70,6 +93,13 @@ public final class Main {
                         Platform.exit();
                     }
                 });
+            }
+        }
+
+        @Override
+        public void stop() {
+            if (applicationContext != null) {
+                applicationContext.close();
             }
         }
 
@@ -148,13 +178,16 @@ public final class Main {
                             + "-fx-cursor: hand;"
             );
             loginButton.setOnAction(event -> {
+                feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 13px;");
                 String email = emailField.getText().trim();
-                if (email.isEmpty() || passwordField.getText().isEmpty()) {
+                String password = passwordField.getText();
+                if (email.isEmpty() || password.isEmpty()) {
                     feedback.setText("Enter your email and password to continue.");
                 } else if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
                     feedback.setText("Enter a valid email address.");
                 } else {
-                    feedback.setText("Authentication is not connected yet.");
+                    authenticate(email, password, instructorCheckBox.isSelected(),
+                            feedback, passwordField, loginButton);
                 }
             });
 
@@ -174,6 +207,45 @@ public final class Main {
             VBox.setMargin(instructorCheckBox, new Insets(8, 0, 0, 0));
             VBox.setMargin(loginButton, new Insets(8, 0, 0, 0));
             return form;
+        }
+
+        private void authenticate(String email, String password, boolean instructorLogin,
+                                  Label feedback, PasswordField passwordField, Button loginButton) {
+            Task<Person> authenticationTask = new Task<>() {
+                @Override
+                protected Person call() {
+                    return authService.login(email, password);
+                }
+            };
+
+            loginButton.setDisable(true);
+            feedback.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 13px;");
+            feedback.setText("Signing in...");
+            authenticationTask.setOnSucceeded(event -> {
+                Person person = authenticationTask.getValue();
+                if (instructorLogin && !(person instanceof Instructor)) {
+                    feedback.setText("This account is not registered as an instructor.");
+                } else {
+                    feedback.setStyle("-fx-text-fill: #28643b; -fx-font-size: 13px;");
+                    feedback.setText("Welcome, " + person.getFirstName() + ".");
+                }
+                passwordField.clear();
+                loginButton.setDisable(false);
+            });
+            authenticationTask.setOnFailed(event -> {
+                Throwable failure = authenticationTask.getException();
+                if (failure instanceof AuthenticationException) {
+                    feedback.setText("Invalid email or password.");
+                } else {
+                    LOGGER.error("Login authentication failed", failure);
+                    feedback.setText("Login is temporarily unavailable. Please try again.");
+                }
+                loginButton.setDisable(false);
+            });
+
+            Thread authenticationThread = new Thread(authenticationTask, "scar-login-authentication");
+            authenticationThread.setDaemon(true);
+            authenticationThread.start();
         }
 
         private void styleInput(TextField field) {

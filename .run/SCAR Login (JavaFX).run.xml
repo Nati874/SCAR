@@ -1,0 +1,24 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="SCAR Login (JavaFX)" type="MavenRunConfiguration" factoryName="Maven">
+    <MavenSettings>
+      <option name="myRunnerSettings">
+        <MavenRunnerSettings>
+          <option name="jreName" value="Project SDK" />
+        </MavenRunnerSettings>
+      </option>
+    </MavenSettings>
+    <MavenRunnerParameters>
+      <option name="cmdOptions" value="" />
+      <option name="profiles">
+        <set />
+      </option>
+      <option name="goals">
+        <list>
+          <option value="javafx:run" />
+        </list>
+      </option>
+      <option name="pomFileName" value="$PROJECT_DIR$/pom.xml" />
+    </MavenRunnerParameters>
+    <method v="2" />
+  </configuration>
+</component>
