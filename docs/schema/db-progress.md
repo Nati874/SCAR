@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Roadmap:** 15/20 items implemented (75%). Items 1-10 and commits 1-3 for items 11-15 are pushed; the rest of the batch is in the scheduled commit sequence. Items 16-20 remain.
+- **Roadmap:** 15/20 items implemented (75%). Items 1-10 and all code for items 11-15 are pushed; this commit closes the five-commit progress sequence. Items 16-20 remain.
 - **Estimated completion:** schema ~90%, configuration ~60%, combined ~75%. Scope-based estimates, not measured metrics.
 - **Verification:** full Maven test suite passes: 27 tests, 0 failures/errors.
 
@@ -22,14 +22,14 @@
 12. Add V4 fault-report migration — pushed, `c2d8804`.
 13. Add fault-report repository and persistence tests — pushed, `578eead`.
 14. Verify mappings, foreign keys, discriminators, and schema contract — pushed, `ed37f52`.
-15. Use Flyway as the test schema source; remove test-only Hibernate `create-drop` — implemented locally; scheduled.
+15. Use Flyway as the test schema source; remove test-only Hibernate `create-drop` — pushed, `ed37f52`.
 16. Add explicit local H2 profile and disable console by default — pending.
 17. Isolate in-memory test profile — pending.
 18. Externalize connection settings — pending.
 19. Disable implicit SQL initialization; make demo data opt-in if needed — pending.
 20. Document setup, migration, backup/restore, and recovery — pending.
 
-Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1-3 (`c2d8804`, `578eead`, `ed37f52`) are pushed. Commit 2 followed commit 1 by 20m37s; commit 3 followed commit 2 by 39m49s, exceeding the requested 15m interval. The unrelated `4699afa` UI commit was preserved between commits 2 and 3. Commit 4 is scheduled 10 minutes after commit 3.
+Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1-4 (`c2d8804`, `578eead`, `ed37f52`, `77302a5`) are pushed. Commit 2 followed commit 1 by 20m37s; commit 3 followed commit 2 by 39m49s, exceeding the requested 15m interval; commit 4 followed commit 3 by 10m43s. The unrelated `4699afa` UI commit was preserved between commits 2 and 3. The final progress-report commit is scheduled 10 minutes after commit 4.
 
 ## Current schema and configuration
 
@@ -49,8 +49,8 @@ Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1
 1. Completed and pushed: `c2d8804`, fault-report model/status, V4 migration, lifecycle/constraint coverage, and the design decisions.
 2. Completed and pushed 20 minutes after commit 1: `578eead`, repository and persistence coverage.
 3. Completed and pushed at 17:57:23, 39m49s after commit 2 (the requested 15m interval was exceeded): `ed37f52`, schema-contract and Flyway-backed mapping tests.
-4. 10 minutes after commit 3: application-startup verification of V4 and the fault-report repository; push immediately.
-5. 10 minutes after commit 4: final progress report and remaining-work status; push immediately.
+4. Completed and pushed at 18:08:06, 10m43s after commit 3: `77302a5`, application-startup verification of V4 and the fault-report repository.
+5. Completed and pushed after the requested 10-minute wait: final 15/20 status, remaining work, test result, and commit timing.
 
 Use `Gech1010 <gechtujuba2@gmail.com>` for each commit. GitHub push authentication currently uses the cached `Nati874` account. Update this report after each wave; do not stage unrelated worktree files.
 
