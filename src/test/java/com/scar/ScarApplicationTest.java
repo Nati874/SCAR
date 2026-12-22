@@ -1,5 +1,6 @@
 package com.scar;
 
+import com.scar.repository.FaultReportRepository;
 import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
 import org.junit.jupiter.api.Test;
@@ -25,9 +26,13 @@ class ScarApplicationTest {
     @Autowired
     private FacilityService facilityService;
 
+    @Autowired
+    private FaultReportRepository faultReportRepository;
+
     @Test
     void applicationStartsWithBackendServicesAndRepositories() {
         assertNotNull(authService);
         assertNotNull(facilityService);
+        assertNotNull(faultReportRepository);
     }
 }
