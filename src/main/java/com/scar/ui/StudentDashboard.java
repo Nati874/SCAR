@@ -12,6 +12,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -29,8 +31,12 @@ import javafx.scene.text.FontWeight;
 import javafx.util.Duration;
 
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 public class StudentDashboard extends BorderPane {
@@ -357,6 +363,10 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createSectionPage(Section section) {
+        if (section == Section.RESERVATIONS) {
+            return createReservationsPage(section);
+        }
+
         Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
         Label description = styledLabel(section.description, 14, NAVY, false);
         Label integration = styledLabel(
@@ -370,6 +380,162 @@ public class StudentDashboard extends BorderPane {
         preview.setMaxWidth(660);
         preview.setStyle(CARD_STYLE);
         return new VBox(preview);
+    }
+
+    private VBox createReservationsPage(Section section) {
+        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
+        Label description = styledLabel(section.description, 14, NAVY, false);
+        Label sampleNotice = styledLabel(
+                "SAMPLE DATA - Reservations are not connected to the backend yet.",
+                12, MUTED, true
+        );
+        sampleNotice.setWrapText(true);
+
+        List<ReservationPreview> reservations = sampleReservations();
+        long upcomingCount = reservations.stream().filter(ReservationPreview::upcoming).count();
+        long completedCount = reservations.stream()
+                .filter(reservation -> "CHECKED OUT".equals(reservation.status())).count();
+        long cancelledCount = reservations.stream()
+                .filter(reservation -> "CANCELLED".equals(reservation.status())).count();
+        HBox summary = new HBox(14,
+                createReservationSummary("Upcoming", Long.toString(upcomingCount), "#2865B1"),
+                createReservationSummary("Completed", Long.toString(completedCount), "#27866B"),
+                createReservationSummary("Cancelled", Long.toString(cancelledCount), "#A45B61")
+        );
+        summary.setAlignment(Pos.CENTER);
+
+        ToggleGroup filters = new ToggleGroup();
+        HBox filterBar = new HBox(8);
+        filterBar.setAlignment(Pos.CENTER_LEFT);
+        VBox reservationList = new VBox(12);
+
+        for (String filter : List.of("All", "Upcoming", "Past")) {
+            ToggleButton button = new ToggleButton(filter);
+            button.setToggleGroup(filters);
+            button.setAccessibleText("Show " + filter.toLowerCase() + " reservations");
+            button.setPadding(new Insets(8, 16, 8, 16));
+            button.setStyle(reservationFilterStyle(false));
+            button.selectedProperty().addListener((observable, wasSelected, isSelected) ->
+                    button.setStyle(reservationFilterStyle(isSelected)));
+            filterBar.getChildren().add(button);
+            button.setOnAction(event -> showReservations(reservations, filter, reservationList));
+            if ("All".equals(filter)) {
+                button.setSelected(true);
+            }
+        }
+        showReservations(reservations, "All", reservationList);
+
+        VBox page = new VBox(16, heading, description, sampleNotice, summary, filterBar, reservationList);
+        page.setAlignment(Pos.TOP_LEFT);
+        page.setFillWidth(true);
+        return page;
+    }
+
+    private VBox createReservationSummary(String title, String count, String accent) {
+        Label value = styledLabel(count, 24, accent, true);
+        Label label = styledLabel(title, 12, MUTED, false);
+        VBox card = new VBox(5, value, label);
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setPadding(new Insets(14, 16, 14, 16));
+        card.setStyle(CARD_STYLE);
+        HBox.setHgrow(card, Priority.ALWAYS);
+        card.setMaxWidth(Double.MAX_VALUE);
+        return card;
+    }
+
+    private String reservationFilterStyle(boolean selected) {
+        return "-fx-background-color: " + (selected ? NAVY : "white") + ";"
+                + "-fx-background-radius: 16;"
+                + "-fx-text-fill: " + (selected ? "white" : NAVY) + ";"
+                + "-fx-font-size: 12px;"
+                + "-fx-cursor: hand;";
+    }
+
+    private void showReservations(
+            List<ReservationPreview> reservations, String filter, VBox reservationList) {
+        List<ReservationPreview> visibleReservations = reservations.stream()
+                .filter(reservation -> switch (filter) {
+                    case "Upcoming" -> reservation.upcoming();
+                    case "Past" -> !reservation.upcoming();
+                    default -> true;
+                })
+                .toList();
+
+        if (visibleReservations.isEmpty()) {
+            Label emptyState = styledLabel("No " + filter.toLowerCase() + " reservations.", 14, MUTED, false);
+            emptyState.setPadding(new Insets(24));
+            emptyState.setMaxWidth(Double.MAX_VALUE);
+            emptyState.setStyle(CARD_STYLE);
+            reservationList.getChildren().setAll(emptyState);
+            return;
+        }
+        reservationList.getChildren().setAll(
+                visibleReservations.stream().map(this::createReservationCard).toList());
+    }
+
+    private HBox createReservationCard(ReservationPreview reservation) {
+        Label resource = styledLabel(reservation.resource(), 15, NAVY, true);
+        Label category = styledLabel(reservation.category(), 11, MUTED, true);
+        Label location = styledLabel(reservation.location(), 12, MUTED, false);
+        VBox details = new VBox(5, category, resource, location);
+
+        DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy");
+        DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a");
+        Label date = styledLabel(reservation.date().format(dateFormat), 13, NAVY, true);
+        Label time = styledLabel(
+                reservation.start().format(timeFormat) + " - " + reservation.end().format(timeFormat),
+                12, MUTED, false);
+        VBox schedule = new VBox(6, date, time);
+        schedule.setAlignment(Pos.CENTER_LEFT);
+
+        Label status = styledLabel(reservation.status(), 10, reservation.statusColor(), true);
+        status.setPadding(new Insets(6, 10, 6, 10));
+        status.setStyle("-fx-background-color: " + reservation.statusBackground()
+                + "; -fx-background-radius: 12;");
+        status.setAccessibleText("Reservation status: " + reservation.status());
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox card = new HBox(18, details, spacer, schedule, status);
+        card.setAlignment(Pos.CENTER_LEFT);
+        card.setPadding(new Insets(16, 18, 16, 18));
+        card.setStyle(CARD_STYLE);
+        return card;
+    }
+
+    private List<ReservationPreview> sampleReservations() {
+        return List.of(
+                new ReservationPreview("Lecture Room 204", "CLASSROOM", "Main Building",
+                        LocalDate.now().plusDays(7), LocalTime.of(14, 0), LocalTime.of(15, 0),
+                        "RESERVED", "#2865B1", "#E8F0FB"),
+                new ReservationPreview("Computer Lab 3", "COMPUTER LAB", "Science Building",
+                        LocalDate.now().plusDays(10), LocalTime.of(9, 0), LocalTime.of(11, 0),
+                        "RESERVED", "#2865B1", "#E8F0FB"),
+                new ReservationPreview("Study Room 12", "STUDY ROOM", "Library",
+                        LocalDate.now().minusDays(4), LocalTime.of(10, 0), LocalTime.of(11, 0),
+                        "CHECKED OUT", "#27866B", "#E8F5F0"),
+                new ReservationPreview("Projector 08", "EQUIPMENT", "Media Center",
+                        LocalDate.now().minusDays(12), LocalTime.of(13, 0), LocalTime.of(14, 0),
+                        "CHECKED OUT", "#27866B", "#E8F5F0"),
+                new ReservationPreview("Lecture Room 105", "CLASSROOM", "Main Building",
+                        LocalDate.now().minusDays(17), LocalTime.of(8, 0), LocalTime.of(9, 0),
+                        "CANCELLED", "#A45B61", "#F8EDEE")
+        );
+    }
+
+    private record ReservationPreview(
+            String resource,
+            String category,
+            String location,
+            LocalDate date,
+            LocalTime start,
+            LocalTime end,
+            String status,
+            String statusColor,
+            String statusBackground) {
+        private boolean upcoming() {
+            return !date.isBefore(LocalDate.now()) && "RESERVED".equals(status);
+        }
     }
 
     private Button createTextButton(String title, Runnable action) {
