@@ -198,7 +198,12 @@ public final class Main {
             );
             form.setAlignment(Pos.CENTER_LEFT);
             form.setFillWidth(true);
-            form.setPadding(new Insets(0, 0, 0, 0));
+            form.setPadding(new Insets(28));
+            form.setStyle(
+                    "-fx-background-color: white;"
+                            + "-fx-background-radius: 22px;"
+                            + "-fx-effect: dropshadow(gaussian, rgba(41,55,72,0.12), 18, 0, 0, 5);"
+            );
             emailLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 18px;");
             passwordLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 18px;");
             emailField.setMaxWidth(Double.MAX_VALUE);
@@ -251,9 +256,10 @@ public final class Main {
         private void styleInput(TextField field) {
             field.setPrefHeight(64);
             field.setStyle(
-                    "-fx-background-color: white;"
+                    "-fx-background-color: #F5F7F9;"
                             + "-fx-background-radius: 12px;"
-                            + "-fx-border-color: transparent;"
+                            + "-fx-border-color: #E3E8ED;"
+                            + "-fx-border-radius: 12px;"
                             + "-fx-prompt-text-fill: #9aa2aa;"
                             + "-fx-font-size: 17px;"
                             + "-fx-padding: 0 16px;"
