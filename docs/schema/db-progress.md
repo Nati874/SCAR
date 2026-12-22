@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Roadmap:** 15/20 items implemented (75%). Items 1-10 and the first commit for items 11-15 are pushed; the rest of the batch is in the scheduled commit sequence. Items 16-20 remain.
+- **Roadmap:** 15/20 items implemented (75%). Items 1-10 and commits 1-2 for items 11-15 are pushed; the rest of the batch is in the scheduled commit sequence. Items 16-20 remain.
 - **Estimated completion:** schema ~90%, configuration ~60%, combined ~75%. Scope-based estimates, not measured metrics.
 - **Verification:** full Maven test suite passes: 27 tests, 0 failures/errors.
 
@@ -20,7 +20,7 @@
 10. Verify reservation integrity/lifecycle — pushed, `d4d5e6e` (Gech1010).
 11. Model fault-report lifecycle — pushed, `c2d8804`.
 12. Add V4 fault-report migration — pushed, `c2d8804`.
-13. Add fault-report repository and persistence tests — implemented locally; next scheduled commit.
+13. Add fault-report repository and persistence tests — pushed, `578eead`.
 14. Verify mappings, foreign keys, discriminators, and schema contract — implemented locally; scheduled.
 15. Use Flyway as the test schema source; remove test-only Hibernate `create-drop` — implemented locally; scheduled.
 16. Add explicit local H2 profile and disable console by default — pending.
@@ -29,7 +29,7 @@
 19. Disable implicit SQL initialization; make demo data opt-in if needed — pending.
 20. Document setup, migration, backup/restore, and recovery — pending.
 
-Earlier reservation-decision documentation is in `0bdae00` (Guluma14). The items 11-15 sequence is underway: commit 1 (`c2d8804`) is pushed; the repository/persistence commit is scheduled 20 minutes later.
+Earlier reservation-decision documentation is in `0bdae00` (Guluma14). The items 11-15 sequence is underway: commits 1 (`c2d8804`) and 2 (`578eead`) are pushed; commit 3 is scheduled 15 minutes after commit 2.
 
 ## Current schema and configuration
 
@@ -47,7 +47,7 @@ Earlier reservation-decision documentation is in `0bdae00` (Guluma14). The items
 ## Requested commit/push schedule for items 11-15
 
 1. Completed and pushed: `c2d8804`, fault-report model/status, V4 migration, lifecycle/constraint coverage, and the design decisions.
-2. 20 minutes after commit 1: repository and persistence coverage; push immediately.
+2. Completed and pushed 20 minutes after commit 1: `578eead`, repository and persistence coverage.
 3. 15 minutes after commit 2: schema-contract and Flyway-backed mapping tests; push immediately.
 4. 10 minutes after commit 3: application-startup verification of V4 and the fault-report repository; push immediately.
 5. 10 minutes after commit 4: final progress report and remaining-work status; push immediately.
