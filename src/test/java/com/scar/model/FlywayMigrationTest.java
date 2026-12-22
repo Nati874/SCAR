@@ -25,10 +25,11 @@ class FlywayMigrationTest {
         String url = "jdbc:h2:mem:scar_flyway_fresh;DB_CLOSE_DELAY=-1";
         MigrateResult result = flyway(url).migrate();
 
-        assertEquals(3, result.migrationsExecuted);
+        assertEquals(4, result.migrationsExecuted);
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
-                "account_credentials", "equipment", "reservations", "flyway_schema_history"
+                "account_credentials", "equipment", "reservations", "fault_reports",
+                "flyway_schema_history"
         ), tableNames(url));
     }
 
@@ -61,7 +62,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
-        assertEquals(2, result.migrationsExecuted);
+        assertEquals(3, result.migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "sa", "");
              var statement = connection.createStatement();
              var resultSet = statement.executeQuery("""
@@ -155,6 +156,70 @@ class FlywayMigrationTest {
                     INSERT INTO reservations (user_id, room_id, start_time, end_time, status)
                     VALUES ('STU-RESERVATION', %d, TIMESTAMP '2026-01-01 10:00:00',
                             TIMESTAMP '2026-01-01 11:00:00', 'UNKNOWN')
+                    """.formatted(roomId)));
+        }
+    }
+
+    @Test
+    void faultReportConstraintsRejectInvalidTargetsReferencesDetailsAndLifecycle() throws Exception {
+        String url = "jdbc:h2:mem:scar_flyway_fault_report_constraints;DB_CLOSE_DELAY=-1";
+        flyway(url).migrate();
+
+        try (var connection = DriverManager.getConnection(url, "sa", "");
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO people (user_id, person_type, first_name, last_name, email)
+                    VALUES ('STU-FAULT-REPORT', 'STUDENT', 'Test', 'Reporter', 'fault@example.edu')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status)
+                    VALUES ('LABORATORY', 'Fault lab', 'Block A', 'AVAILABLE')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO equipment (equipment_type, name, type, is_functional, status)
+                    VALUES ('COMPUTER', 'Fault workstation', 'COMPUTER', TRUE, 'AVAILABLE')
+                    """);
+            long roomId;
+            try (var resultSet = statement.executeQuery("SELECT room_id FROM rooms")) {
+                assertTrue(resultSet.next());
+                roomId = resultSet.getLong(1);
+            }
+            long equipmentId;
+            try (var resultSet = statement.executeQuery("SELECT equipment_id FROM equipment")) {
+                assertTrue(resultSet.next());
+                equipmentId = resultSet.getLong(1);
+            }
+
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO fault_reports (reported_by, details)
+                    VALUES ('STU-FAULT-REPORT', 'No resource')
+                    """));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO fault_reports (reported_by, room_id, equipment_id, details)
+                    VALUES ('STU-FAULT-REPORT', %d, %d, 'Two resources')
+                    """.formatted(roomId, equipmentId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO fault_reports (reported_by, room_id, details)
+                    VALUES ('MISSING-PERSON', %d, 'Unknown reporter')
+                    """.formatted(roomId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO fault_reports (reported_by, room_id, details)
+                    VALUES ('STU-FAULT-REPORT', %d, '   ')
+                    """.formatted(roomId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO fault_reports (reported_by, equipment_id, details, status)
+                    VALUES ('STU-FAULT-REPORT', %d, 'Bad state', 'UNKNOWN')
+                    """.formatted(equipmentId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO fault_reports (
+                        reported_by, room_id, details, status, resolved_at
+                    ) VALUES ('STU-FAULT-REPORT', %d, 'Incomplete resolution', 'RESOLVED', NULL)
+                    """.formatted(roomId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO fault_reports (
+                        reported_by, room_id, details, status, resolved_at
+                    ) VALUES ('STU-FAULT-REPORT', %d, 'Premature resolution', 'OPEN',
+                              TIMESTAMP '2026-01-01 10:00:00')
                     """.formatted(roomId)));
         }
     }

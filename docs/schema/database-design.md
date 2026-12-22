@@ -11,14 +11,15 @@ The current relational model persists:
 | `rooms` | Rooms, laboratories, and lecture rooms, distinguished by `room_type`. |
 | `equipment` | Equipment and computer records, distinguished by `equipment_type`; an optional `room_id` assigns equipment to a room. |
 | `reservations` | One person books either one room or one equipment item for a time interval, with check-in/check-out/cancellation status. |
+| `fault_reports` | A person reports a fault against one room or one equipment item, with details, lifecycle status, and timestamps. |
 
-The person, room, and equipment mappings follow the current JPA inheritance model. `docs/schema/model_tables.sql` is the pre-Flyway V1 baseline fixture; later schema versions live in the migration directory. Fault reports are not yet represented.
+The person, room, and equipment mappings follow the current JPA inheritance model. `docs/schema/model_tables.sql` is the pre-Flyway V1 baseline fixture; later schema versions live in the migration directory.
 
 ## Schema ownership
 
 Flyway versioned migrations are the source of truth for creating and evolving database structures. Hibernate validates the migrated schema and must not silently update it. Keep the documented SQL and integration tests aligned with the migrations.
 
-`V1__baseline_core_schema.sql` describes the existing seven-table schema for new installations. V2 adds core checks and indexes; V3 creates reservations. Existing local databases created before Flyway is introduced must be backed up and explicitly baselined at version `1`; do not run the V1 create-table migration over them or discard/recreate their data. The opt-in `legacy-db-baseline` Spring profile enables that one-time baseline. Use it only after confirming the database contains the expected existing SCAR tables, then restart without that profile. Never enable automatic baselining for an unknown or production database.
+`V1__baseline_core_schema.sql` describes the existing seven-table schema for new installations. V2 adds core checks and indexes; V3 creates reservations; V4 creates fault reports. Existing local databases created before Flyway is introduced must be backed up and explicitly baselined at version `1`; do not run the V1 create-table migration over them or discard/recreate their data. The opt-in `legacy-db-baseline` Spring profile enables that one-time baseline. Use it only after confirming the database contains the expected existing SCAR tables, then restart without that profile. Never enable automatic baselining for an unknown or production database.
 
 For an existing local database, stop the application and back up the complete H2 database files first. From the project root, activate `legacy-db-baseline` for one startup (`$env:SPRING_PROFILES_ACTIVE = "legacy-db-baseline"` in PowerShell, then run the backend). After Flyway records baseline version 1 successfully, stop the application, clear that environment variable (`Remove-Item Env:SPRING_PROFILES_ACTIVE`), and restart normally. This profile marks the existing schema as V1; it does not create missing legacy tables or repair schema drift. If Flyway or JPA validation fails, restore the backup and investigate instead of deleting the database.
 
@@ -32,7 +33,13 @@ For every migration, verify both a clean database and an upgrade from a copy of 
 - Use half-open intervals `[start, end)`, so back-to-back bookings do not conflict. Detect overlap with `existing.start < requested.end && existing.end > requested.start`.
 - Database checks protect valid ranges, status values, and the one-target rule. Preventing concurrent overlapping inserts requires a transactional application-level resource lock; an overlap query alone is not a concurrency guarantee.
 
+## Fault-report rules selected for implementation
+
+- Each report is submitted by one person and targets exactly one room or one equipment item.
+- Details are required and nonblank. Timestamps record reporting, last update, and resolution in campus-local time.
+- Statuses are `OPEN`, `IN_PROGRESS`, and `RESOLVED`. Open reports may move to in-progress or resolved; in-progress reports may be resolved. Resolved reports are terminal.
+- These are explicit implementation choices where the proposal did not settle resource optionality or lifecycle details; revisit them if the product requirements differ.
+
 ## Decisions still to confirm
 
-- Fault-report lifecycle, required reporter/resource relationships, and whether reports can exist without an assigned resource.
 - Which deployment database (if any) must be supported beyond the current H2 local/test setup.
