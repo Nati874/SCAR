@@ -105,11 +105,11 @@ public final class Main {
 
         private BorderPane createLoginPage(Image illustration) {
             Label logo = new Label("SCAR");
-            logo.setFont(Font.font("Georgia", FontWeight.BOLD, 38));
+            logo.setFont(Font.font("Georgia", FontWeight.BOLD, 34));
             logo.setTextFill(Color.web(NAVY));
 
             Label heading = new Label("Log In");
-            heading.setFont(Font.font("Georgia", FontWeight.BOLD, 36));
+            heading.setFont(Font.font("Georgia", FontWeight.BOLD, 32));
             heading.setTextFill(Color.web(CORAL));
 
             Region spacer = new Region();
@@ -120,8 +120,8 @@ public final class Main {
             header.setPadding(new Insets(0, 0, 12, 0));
 
             ImageView imageView = new ImageView(illustration);
-            imageView.setFitWidth(365);
-            imageView.setFitHeight(365);
+            imageView.setFitWidth(350);
+            imageView.setFitHeight(350);
             imageView.setPreserveRatio(true);
             imageView.setSmooth(true);
             imageView.setAccessibleText("Illustration of a person signing in");
@@ -131,8 +131,8 @@ public final class Main {
             HBox.setHgrow(illustrationPane, Priority.ALWAYS);
 
             VBox form = createLoginForm();
-            form.setPrefWidth(444);
-            form.setMaxWidth(444);
+            form.setPrefWidth(470);
+            form.setMaxWidth(470);
             HBox.setHgrow(form, Priority.ALWAYS);
 
             HBox content = new HBox(28, illustrationPane, form);
@@ -161,24 +161,24 @@ public final class Main {
 
             Label feedback = new Label();
             feedback.setWrapText(true);
-            feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 13px;");
+            feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 12px;");
 
             CheckBox instructorCheckBox = new CheckBox("Instructor");
-            instructorCheckBox.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 16px;");
+            instructorCheckBox.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 14px;");
 
             Button loginButton = new Button("Log In");
-            loginButton.setPrefSize(350, 78);
-            loginButton.setMaxWidth(350);
+            loginButton.setPrefHeight(64);
+            loginButton.setMaxWidth(Double.MAX_VALUE);
             loginButton.setStyle(
                     "-fx-background-color: " + NAVY + ";"
                             + "-fx-text-fill: white;"
-                            + "-fx-font-size: 30px;"
+                            + "-fx-font-size: 24px;"
                             + "-fx-font-weight: bold;"
                             + "-fx-background-radius: 12px;"
                             + "-fx-cursor: hand;"
             );
             loginButton.setOnAction(event -> {
-                feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 13px;");
+                feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 12px;");
                 String email = emailField.getText().trim();
                 String password = passwordField.getText();
                 if (email.isEmpty() || password.isEmpty()) {
@@ -204,8 +204,8 @@ public final class Main {
                             + "-fx-background-radius: 22px;"
                             + "-fx-effect: dropshadow(gaussian, rgba(41,55,72,0.12), 18, 0, 0, 5);"
             );
-            emailLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 18px;");
-            passwordLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 18px;");
+            emailLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 16px;");
+            passwordLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 16px;");
             emailField.setMaxWidth(Double.MAX_VALUE);
             passwordField.setMaxWidth(Double.MAX_VALUE);
             VBox.setMargin(passwordLabel, new Insets(5, 0, 0, 0));
@@ -224,7 +224,7 @@ public final class Main {
             };
 
             loginButton.setDisable(true);
-            feedback.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 13px;");
+            feedback.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 12px;");
             feedback.setText("Signing in...");
             authenticationTask.setOnSucceeded(event -> {
                 Person person = authenticationTask.getValue();
@@ -254,14 +254,14 @@ public final class Main {
         }
 
         private void styleInput(TextField field) {
-            field.setPrefHeight(64);
+            field.setPrefHeight(58);
             field.setStyle(
                     "-fx-background-color: #F5F7F9;"
                             + "-fx-background-radius: 12px;"
                             + "-fx-border-color: #E3E8ED;"
                             + "-fx-border-radius: 12px;"
                             + "-fx-prompt-text-fill: #9aa2aa;"
-                            + "-fx-font-size: 17px;"
+                            + "-fx-font-size: 16px;"
                             + "-fx-padding: 0 16px;"
             );
         }
