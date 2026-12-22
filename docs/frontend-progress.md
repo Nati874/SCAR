@@ -1,0 +1,39 @@
+# Front-end progress
+
+## Current status
+
+SCAR's current front end is a JavaFX desktop application. The dashboard look and feel is guided by `docs/ui_template/student_dashboard.png`; the login reference is `docs/ui_template/login_screen.png`. These images are design references, not a separate web front end.
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Login screen | Done | JavaFX form calls the existing authentication service; backend progress and verification are tracked in `backend-progress.md`. |
+| Student dashboard shell | Done | Sidebar navigation, toolbar, home/welcome content, sample reservation/status cards, and classroom illustration are in place. |
+| My Reservations panel | In progress | Panel layout, sample reservation cards, summary counts, and All/Upcoming/Past filters are implemented. Values are preview-only and are not loaded from the backend. |
+| Reserve a space | To do | Replace the placeholder with a room/equipment catalog, availability, and booking flow. |
+| Report a fault | To do | Build the report form and submission/confirmation states after fault-report behavior is agreed and supported by the backend. |
+| Student profile | To do | Show authenticated student details and any supported profile actions. |
+| Sign out | To do | Clear authenticated session state and return to login when reusable session/navigation support exists. |
+| Search | To do | Search rooms and equipment when the catalog is connected; the current toolbar only shows a not-yet-connected message. |
+| Backend data and actions | To do | Replace dashboard samples with authenticated reservation, catalog, and fault-report data and connect supported actions. |
+| UI verification | To do | Exercise navigation and common/empty/error states, keyboard access, smaller supported window sizes, and JavaFX startup in the target environment. |
+
+## Delivered in the student dashboard
+
+- The home screen is implemented; other navigation items were initially placeholder previews.
+- The My Reservations panel now shows upcoming, completed, and cancelled sample reservations, including resource, location, date/time, and status.
+- All, Upcoming, and Past filters update the visible list. Summary counts are derived from the same sample records.
+- Sample content is explicitly labeled so it is not mistaken for persisted user data. The panel does not claim to create, cancel, or modify actual reservations.
+
+## Front-end roadmap
+
+1. Confirm the dashboard template and supported window-size/accessibility expectations.
+2. Complete the reservation panel states and connect it to authenticated backend data and actions when those contracts are available.
+3. Implement the space catalog and reservation flow using the backend's availability and reservation rules.
+4. Implement profile and fault-report screens alongside their agreed backend capabilities.
+5. Add authenticated post-login navigation and sign-out behavior.
+6. Connect toolbar search, loading/empty/error feedback, and user-facing validation to real data.
+7. Verify end-to-end flows and update this document as features are delivered.
+
+## Progress updates
+
+- **2026-12-22:** Added a sample-data My Reservations panel with summary counts and All/Upcoming/Past filters. Backend persistence and reservation actions are not connected.
