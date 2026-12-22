@@ -2,7 +2,7 @@
 
 ## Status
 
-- **Roadmap:** 15/20 items implemented (75%). Items 1-10 are pushed; items 11-15 are implemented and the requested five-commit push sequence is beginning. Items 16-20 remain.
+- **Roadmap:** 15/20 items implemented (75%). Items 1-10 and the first commit for items 11-15 are pushed; the rest of the batch is in the scheduled commit sequence. Items 16-20 remain.
 - **Estimated completion:** schema ~90%, configuration ~60%, combined ~75%. Scope-based estimates, not measured metrics.
 - **Verification:** full Maven test suite passes: 27 tests, 0 failures/errors.
 
@@ -18,18 +18,18 @@
 8. Add reservation migration — pushed, V3, `ba0c518` (Guluma14).
 9. Add repository and reservation persistence coverage — pushed, `6daf689` (Gech1010).
 10. Verify reservation integrity/lifecycle — pushed, `d4d5e6e` (Gech1010).
-11. Model fault-report lifecycle — implemented locally, uncommitted.
-12. Add V4 fault-report migration — implemented locally, uncommitted.
-13. Add fault-report repository and persistence tests — implemented locally, uncommitted.
-14. Verify mappings, foreign keys, discriminators, and schema contract — implemented locally, uncommitted.
-15. Use Flyway as the test schema source; remove test-only Hibernate `create-drop` — implemented locally, uncommitted.
+11. Model fault-report lifecycle — pushed, `c2d8804`.
+12. Add V4 fault-report migration — pushed, `c2d8804`.
+13. Add fault-report repository and persistence tests — implemented locally; next scheduled commit.
+14. Verify mappings, foreign keys, discriminators, and schema contract — implemented locally; scheduled.
+15. Use Flyway as the test schema source; remove test-only Hibernate `create-drop` — implemented locally; scheduled.
 16. Add explicit local H2 profile and disable console by default — pending.
 17. Isolate in-memory test profile — pending.
 18. Externalize connection settings — pending.
 19. Disable implicit SQL initialization; make demo data opt-in if needed — pending.
 20. Document setup, migration, backup/restore, and recovery — pending.
 
-Earlier reservation-decision documentation is in `0bdae00` (Guluma14). At this report snapshot, the items 11-15 commit/push sequence has not started.
+Earlier reservation-decision documentation is in `0bdae00` (Guluma14). The items 11-15 sequence is underway: commit 1 (`c2d8804`) is pushed; the repository/persistence commit is scheduled 20 minutes later.
 
 ## Current schema and configuration
 
@@ -46,7 +46,7 @@ Earlier reservation-decision documentation is in `0bdae00` (Guluma14). At this r
 
 ## Requested commit/push schedule for items 11-15
 
-1. Commit and push immediately: fault-report model/status, V4 migration, lifecycle/constraint coverage, and the design decisions.
+1. Completed and pushed: `c2d8804`, fault-report model/status, V4 migration, lifecycle/constraint coverage, and the design decisions.
 2. 20 minutes after commit 1: repository and persistence coverage; push immediately.
 3. 15 minutes after commit 2: schema-contract and Flyway-backed mapping tests; push immediately.
 4. 10 minutes after commit 3: application-startup verification of V4 and the fault-report repository; push immediately.
