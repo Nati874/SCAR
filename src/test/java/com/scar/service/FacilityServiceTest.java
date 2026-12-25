@@ -11,6 +11,7 @@ import com.scar.model.TimeSlot;
 import com.scar.repository.AccountCredentialRepository;
 import com.scar.repository.EquipmentRepository;
 import com.scar.repository.PersonRepository;
+import com.scar.repository.ReservationRepository;
 import com.scar.repository.RoomRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,6 +34,7 @@ class FacilityServiceTest {
     private RoomRepository roomRepository;
     private EquipmentRepository equipmentRepository;
     private PersonRepository personRepository;
+    private ReservationRepository reservationRepository;
     private FacilityService facilityService;
 
     @BeforeEach
@@ -38,10 +42,11 @@ class FacilityServiceTest {
         roomRepository = mock(RoomRepository.class);
         equipmentRepository = mock(EquipmentRepository.class);
         personRepository = mock(PersonRepository.class);
+        reservationRepository = mock(ReservationRepository.class);
         AuthService authService = new AuthService(
                 personRepository, mock(AccountCredentialRepository.class));
         facilityService = new FacilityService(
-                roomRepository, equipmentRepository, personRepository, authService);
+                roomRepository, equipmentRepository, personRepository, reservationRepository, authService);
     }
 
     @Test
@@ -130,6 +135,7 @@ class FacilityServiceTest {
         when(roomRepository.findAllByStatus(ResourceStatus.AVAILABLE)).thenReturn(availableRooms);
 
         assertEquals(availableRooms, facilityService.getAvailableRooms(slot));
-        verify(roomRepository).findAllByStatus(ResourceStatus.AVAILABLE);
+        verify(reservationRepository).existsRoomOverlap(
+                eq(null), anyCollection(), eq(slot.start()), eq(slot.end()));
     }
 }

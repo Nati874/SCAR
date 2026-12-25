@@ -6,31 +6,40 @@ import com.scar.model.Equipment;
 import com.scar.model.Instructor;
 import com.scar.model.Laboratory;
 import com.scar.model.Person;
+import com.scar.model.ReservationStatus;
 import com.scar.model.ResourceStatus;
 import com.scar.model.Room;
 import com.scar.model.TimeSlot;
 import com.scar.repository.EquipmentRepository;
 import com.scar.repository.PersonRepository;
+import com.scar.repository.ReservationRepository;
 import com.scar.repository.RoomRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumSet;
 import java.util.List;
 
 @Service
 public class FacilityService {
+    private static final EnumSet<ReservationStatus> BLOCKING_STATUSES =
+            EnumSet.of(ReservationStatus.RESERVED, ReservationStatus.CHECKED_IN);
+
     private final RoomRepository roomRepository;
     private final EquipmentRepository equipmentRepository;
     private final PersonRepository personRepository;
+    private final ReservationRepository reservationRepository;
     private final AuthService authService;
 
     public FacilityService(RoomRepository roomRepository,
                            EquipmentRepository equipmentRepository,
                            PersonRepository personRepository,
+                           ReservationRepository reservationRepository,
                            AuthService authService) {
         this.roomRepository = roomRepository;
         this.equipmentRepository = equipmentRepository;
         this.personRepository = personRepository;
+        this.reservationRepository = reservationRepository;
         this.authService = authService;
     }
 
@@ -115,16 +124,15 @@ public class FacilityService {
         return (Computer) equipmentRepository.save(computer);
     }
 
-    /**
-     * Filters on the current room status. Reservation conflicts cannot be checked until
-     * reservation data is integrated.
-     */
     @Transactional(readOnly = true)
     public List<Room> getAvailableRooms(TimeSlot timeSlot) {
         if (timeSlot == null) {
             throw new IllegalArgumentException("A time slot is required");
         }
-        return roomRepository.findAllByStatus(ResourceStatus.AVAILABLE);
+        return roomRepository.findAllByStatus(ResourceStatus.AVAILABLE).stream()
+                .filter(room -> !reservationRepository.existsRoomOverlap(
+                        room.getRoomId(), BLOCKING_STATUSES, timeSlot.start(), timeSlot.end()))
+                .toList();
     }
 
     @Transactional(readOnly = true)
