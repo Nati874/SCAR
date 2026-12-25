@@ -3,12 +3,14 @@ package com.scar.service;
 import com.scar.model.Action;
 import com.scar.model.Computer;
 import com.scar.model.Equipment;
+import com.scar.model.Instructor;
 import com.scar.model.Laboratory;
 import com.scar.model.Person;
 import com.scar.model.ResourceStatus;
 import com.scar.model.Room;
 import com.scar.model.TimeSlot;
 import com.scar.repository.EquipmentRepository;
+import com.scar.repository.PersonRepository;
 import com.scar.repository.RoomRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +21,16 @@ import java.util.List;
 public class FacilityService {
     private final RoomRepository roomRepository;
     private final EquipmentRepository equipmentRepository;
+    private final PersonRepository personRepository;
     private final AuthService authService;
 
     public FacilityService(RoomRepository roomRepository,
                            EquipmentRepository equipmentRepository,
+                           PersonRepository personRepository,
                            AuthService authService) {
         this.roomRepository = roomRepository;
         this.equipmentRepository = equipmentRepository;
+        this.personRepository = personRepository;
         this.authService = authService;
     }
 
@@ -52,6 +57,45 @@ public class FacilityService {
         existing.setBlock(room.getBlock().trim());
         existing.setStatus(room.getStatus());
         return roomRepository.save(existing);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Room> getRooms(Person actor) {
+        requirePermission(actor, Action.VIEW_AVAILABLE_ROOMS);
+        return roomRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public Room getRoom(Person actor, long roomId) {
+        requirePermission(actor, Action.VIEW_AVAILABLE_ROOMS);
+        return roomRepository.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException("Room does not exist"));
+    }
+
+    @Transactional
+    public Laboratory assignInstructorToLab(Person actor, long labId, String instructorId) {
+        requirePermission(actor, Action.ASSIGN_LAB_INSTRUCTOR);
+        if (instructorId == null || instructorId.isBlank()) {
+            throw new IllegalArgumentException("Instructor ID is required");
+        }
+
+        Laboratory laboratory = findLaboratory(labId);
+        Person persistedInstructor = personRepository.findById(instructorId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Instructor does not exist"));
+        if (!(persistedInstructor instanceof Instructor instructor)) {
+            throw new IllegalArgumentException("Only an instructor account can be assigned to a laboratory");
+        }
+
+        laboratory.assignInstructor(instructor);
+        return (Laboratory) roomRepository.save(laboratory);
+    }
+
+    @Transactional
+    public Laboratory unassignInstructorFromLab(Person actor, long labId) {
+        requirePermission(actor, Action.ASSIGN_LAB_INSTRUCTOR);
+        Laboratory laboratory = findLaboratory(labId);
+        laboratory.clearInstructor();
+        return (Laboratory) roomRepository.save(laboratory);
     }
 
     @Transactional
@@ -105,6 +149,15 @@ public class FacilityService {
         if (!authService.hasPermission(actor, action)) {
             throw new SecurityException("You do not have permission to " + action.name().toLowerCase());
         }
+    }
+
+    private Laboratory findLaboratory(long labId) {
+        Room room = roomRepository.findById(labId)
+                .orElseThrow(() -> new IllegalArgumentException("Laboratory does not exist"));
+        if (!(room instanceof Laboratory laboratory)) {
+            throw new IllegalArgumentException("Instructors can only be assigned to laboratories");
+        }
+        return laboratory;
     }
 
     private void validateRoom(Room room) {
