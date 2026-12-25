@@ -79,6 +79,7 @@ class ModelTablesSchemaTest {
         ), tables);
 
         Map<String, String> faultReportForeignKeys = new HashMap<>();
+        Map<String, String> roomForeignKeys = new HashMap<>();
         int foreignKeyCount = 0;
         try (var connection = dataSource.getConnection()) {
             for (String table : applicationTables) {
@@ -90,13 +91,18 @@ class ModelTablesSchemaTest {
                             faultReportForeignKeys.put(
                                     keys.getString("FKCOLUMN_NAME").toUpperCase(Locale.ROOT),
                                     keys.getString("PKTABLE_NAME").toUpperCase(Locale.ROOT));
+                        } else if ("rooms".equals(table)) {
+                            roomForeignKeys.put(
+                                    keys.getString("FKCOLUMN_NAME").toUpperCase(Locale.ROOT),
+                                    keys.getString("PKTABLE_NAME").toUpperCase(Locale.ROOT));
                         }
                     }
                 }
             }
         }
 
-        assertEquals(11, foreignKeyCount);
+        assertEquals(12, foreignKeyCount);
+        assertEquals("INSTRUCTORS", roomForeignKeys.get("ASSIGNED_INSTRUCTOR_ID"));
         assertEquals(Map.of(
                 "REPORTED_BY", "PEOPLE",
                 "ROOM_ID", "ROOMS",
@@ -119,6 +125,7 @@ class ModelTablesSchemaTest {
 
         LectureRoom lectureRoom = new LectureRoom("Lecture Room 204", "Block A");
         Laboratory laboratory = new Laboratory("Computing Lab 1", "Block B");
+        laboratory.assignInstructor(instructor);
         entityManager.persist(lectureRoom);
         entityManager.persist(laboratory);
 
@@ -144,6 +151,7 @@ class ModelTablesSchemaTest {
         Long roomReportId = roomReport.getReportId();
         Long equipmentReportId = equipmentReport.getReportId();
         Long computerId = computer.getEquipmentId();
+        Long laboratoryId = laboratory.getRoomId();
         entityManager.clear();
 
         assertEquals("Computer Science",
@@ -154,6 +162,8 @@ class ModelTablesSchemaTest {
                 .getPerson().getUserID());
         assertEquals("Computing Lab 1", entityManager.find(Computer.class, computerId)
                 .getRoom().getName());
+        assertEquals("INS-100", entityManager.find(Laboratory.class, laboratoryId)
+                .getAssignedInstructor().getUserID());
 
         Reservation persistedReservation = entityManager.find(Reservation.class, reservationId);
         assertEquals("STU-100", persistedReservation.getBookedBy().getUserID());

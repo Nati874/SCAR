@@ -25,7 +25,7 @@ class FlywayMigrationTest {
         String url = "jdbc:h2:mem:scar_flyway_fresh;DB_CLOSE_DELAY=-1";
         MigrateResult result = flyway(url).migrate();
 
-        assertEquals(4, result.migrationsExecuted);
+        assertEquals(5, result.migrationsExecuted);
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
                 "account_credentials", "equipment", "reservations", "fault_reports",
@@ -62,7 +62,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
-        assertEquals(3, result.migrationsExecuted);
+        assertEquals(4, result.migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "sa", "");
              var statement = connection.createStatement();
              var resultSet = statement.executeQuery("""
@@ -221,6 +221,36 @@ class FlywayMigrationTest {
                     ) VALUES ('STU-FAULT-REPORT', %d, 'Premature resolution', 'OPEN',
                               TIMESTAMP '2026-01-01 10:00:00')
                     """.formatted(roomId)));
+        }
+    }
+
+    @Test
+    void onlyLaboratoriesCanReferenceAnAssignedInstructor() throws Exception {
+        String url = "jdbc:h2:mem:scar_flyway_lab_instructor;DB_CLOSE_DELAY=-1";
+        flyway(url).migrate();
+
+        try (var connection = DriverManager.getConnection(url, "sa", "");
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO people (user_id, person_type, first_name, last_name, email)
+                    VALUES ('INS-LAB', 'INSTRUCTOR', 'Test', 'Instructor', 'lab-instructor@example.edu')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO instructors (user_id) VALUES ('INS-LAB')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status, assigned_instructor_id)
+                    VALUES ('LABORATORY', 'Assigned Lab', 'Block A', 'AVAILABLE', 'INS-LAB')
+                    """);
+
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status, assigned_instructor_id)
+                    VALUES ('LECTURE_ROOM', 'Invalid Assignment', 'Block A', 'AVAILABLE', 'INS-LAB')
+                    """));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status, assigned_instructor_id)
+                    VALUES ('LABORATORY', 'Invalid Instructor', 'Block A', 'AVAILABLE', 'MISSING')
+                    """));
         }
     }
 
