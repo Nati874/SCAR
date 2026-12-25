@@ -8,7 +8,7 @@ The current relational model persists:
 | --- | --- |
 | `people`, `students`, `instructors`, `admins` | Person identity and role-specific records. `people` is the parent row; role rows use the same `user_id`. |
 | `account_credentials` | One password hash per person, keyed by `user_id`. |
-| `rooms` | Rooms, laboratories, and lecture rooms, distinguished by `room_type`. |
+| `rooms` | Rooms, laboratories, and lecture rooms, distinguished by `room_type`; a laboratory may have one responsible instructor. |
 | `equipment` | Equipment and computer records, distinguished by `equipment_type`; an optional `room_id` assigns equipment to a room. |
 | `reservations` | One person books either one room or one equipment item for a time interval, with check-in/check-out/cancellation status. |
 | `fault_reports` | A person reports a fault against one room or one equipment item, with details, lifecycle status, and timestamps. |
@@ -19,7 +19,7 @@ The person, room, and equipment mappings follow the current JPA inheritance mode
 
 Flyway versioned migrations are the source of truth for creating and evolving database structures. Hibernate validates the migrated schema and must not silently update it. Keep the documented SQL and integration tests aligned with the migrations.
 
-`V1__baseline_core_schema.sql` describes the existing seven-table schema for new installations. V2 adds core checks and indexes; V3 creates reservations; V4 creates fault reports. Existing local databases created before Flyway is introduced must be backed up and explicitly baselined at version `1`; do not run the V1 create-table migration over them or discard/recreate their data. The opt-in `legacy-db-baseline` Spring profile enables that one-time baseline. Use it only after confirming the database contains the expected existing SCAR tables, then restart without that profile. Never enable automatic baselining for an unknown or production database.
+`V1__baseline_core_schema.sql` describes the existing seven-table schema for new installations. V2 adds core checks and indexes; V3 creates reservations; V4 creates fault reports; V5 adds an optional responsible instructor to laboratories only. Existing local databases created before Flyway is introduced must be backed up and explicitly baselined at version `1`; do not run the V1 create-table migration over them or discard/recreate their data. The opt-in `legacy-db-baseline` Spring profile enables that one-time baseline. Use it only after confirming the database contains the expected existing SCAR tables, then restart without that profile. Never enable automatic baselining for an unknown or production database.
 
 For an existing local database, stop the application and back up the complete H2 database files first. From the project root, activate `legacy-db-baseline` for one startup (`$env:SPRING_PROFILES_ACTIVE = "legacy-db-baseline"` in PowerShell, then run the backend). After Flyway records baseline version 1 successfully, stop the application, clear that environment variable (`Remove-Item Env:SPRING_PROFILES_ACTIVE`), and restart normally. This profile marks the existing schema as V1; it does not create missing legacy tables or repair schema drift. If Flyway or JPA validation fails, restore the backup and investigate instead of deleting the database.
 
@@ -42,4 +42,5 @@ For every migration, verify both a clean database and an upgrade from a copy of 
 
 ## Decisions still to confirm
 
+- V5 models one optional responsible instructor per laboratory. If the requirement is multiple instructors or time-bounded assignments, use a separate assignment entity in a later migration.
 - Which deployment database (if any) must be supported beyond the current H2 local/test setup.

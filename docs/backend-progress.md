@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Overall estimate:** approximately 42% complete; a scope-based estimate, not a measured metric. The login milestone advances the prior ~40% estimate modestly; reservation workflows, API/auth boundaries, fault reports, and runtime hardening remain.
-- **Current milestone:** JavaFX login is connected to the existing authentication service.
-- **Verification:** Full Maven test suite passes (21 tests); JavaFX login startup/screenshot smoke test passes against an isolated in-memory database.
+- **Overall estimate:** approximately 45% by scope after the first room-management milestone; this remains a qualitative estimate.
+- **Current milestone:** Room listing/detail and lab-only instructor assignment implemented; first contributor batch is ready to commit.
+- **Verification:** Targeted facility, migration, mapping, and application tests pass.
 
 The database progress note tracks schema/configuration work, not the whole backend. The backend already has persisted identity and credentials, salted PBKDF2 password hashes, role checks in `AuthService`, facility services, reservation entities/repositories, and migration and service tests. The main gaps are end-to-end application workflows, REST endpoints, reservation orchestration, HTTP identity/authorization, fault reports, and deployment-safe configuration.
 
@@ -16,6 +16,21 @@ The database progress note tracks schema/configuration work, not the whole backe
 - `FacilityService` operations and reservation overlap repository queries.
 - Automated migration, repository, service, and application-context tests.
 - JavaFX login integration: the login app starts a non-web Spring context, calls `AuthService.login` off the UI thread, distinguishes invalid credentials from backend failures, checks the instructor selection against the persisted role, and closes the Spring context when the app exits.
+- V5 adds an optional instructor foreign key for laboratory rows only; facility services let admins assign/unassign instructors and let authorized users list or retrieve rooms.
+
+## Contributor allocation and commit plan
+
+The scope is local-only: JavaFX calls Spring services in-process with local H2. REST/LAN/internet work is excluded unless the requirement changes.
+
+| Commit | Contributor | Backend scope |
+| --- | --- | --- |
+| 1 of 5 | `nardiye` | Complete: room list/detail operations and instructor assignment restricted to laboratories; targeted tests pass |
+| 2 of 5 | `Nati874` | Local authenticated session and role-aware application access |
+| 3 of 5 | `nardiye` | Reservation service: booking, lifecycle, authorization, availability, and conflict prevention |
+| 4 of 5 | `nardiye` | Reservation audit events, admin history, and local analytics |
+| 5 of 5 | `Nati874` | Fault-report service/UI integration, local configuration hardening, and final verification/documentation |
+
+This assigns 3/5 commits (60%) to `nardiye` and 2/5 (40%) to `Nati874`. Use one authenticated GitHub push account at a time; keep pushes at least 5 and at most 20 minutes apart. Use the specified contributor names/emails as commit identities. Do not stage `docs/collaborators.txt` or generated `out/`.
 
 ## Remaining roadmap
 
@@ -40,3 +55,5 @@ The database progress note tracks schema/configuration work, not the whole backe
 - No default/test account is provisioned for interactive login; use an existing account in the local database.
 - The JavaFX app calls `AuthService` directly; this work does not add a REST endpoint or a reusable authenticated session/dashboard transition.
 - The original proposal PDF was not text-extractable with the available local tools. Confirm its fault-report requirements before implementing that feature.
+- **2026-12-25 — Began contributor work split:** Assigned five local-only backend commits in a 3:2 ratio (`nardiye`/`Nati874`); first batch is laboratory instructor assignment and room workflows.
+- **2026-12-25 — Completed first batch:** Added V5 lab assignment schema and admin-gated assign/unassign operations; schema prevents lecture-room assignments and rejects non-instructor references. Added room list/detail methods and migration/service/mapping coverage. Targeted verification passes; commit/push pending.
