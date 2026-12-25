@@ -5,6 +5,7 @@ import com.scar.model.Admin;
 import com.scar.model.Equipment;
 import com.scar.model.Person;
 import com.scar.model.Reservation;
+import com.scar.model.ReservationEventType;
 import com.scar.model.ReservationStatus;
 import com.scar.model.ResourceStatus;
 import com.scar.model.Room;
@@ -13,10 +14,10 @@ import com.scar.repository.EquipmentRepository;
 import com.scar.repository.PersonRepository;
 import com.scar.repository.ReservationRepository;
 import com.scar.repository.RoomRepository;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -31,17 +32,20 @@ public class ReservationService {
     private final EquipmentRepository equipmentRepository;
     private final PersonRepository personRepository;
     private final AuthService authService;
+    private final ReservationAuditService reservationAuditService;
 
     public ReservationService(ReservationRepository reservationRepository,
                               RoomRepository roomRepository,
                               EquipmentRepository equipmentRepository,
                               PersonRepository personRepository,
-                              AuthService authService) {
+                              AuthService authService,
+                              ReservationAuditService reservationAuditService) {
         this.reservationRepository = reservationRepository;
         this.roomRepository = roomRepository;
         this.equipmentRepository = equipmentRepository;
         this.personRepository = personRepository;
         this.authService = authService;
+        this.reservationAuditService = reservationAuditService;
     }
 
     @Transactional
@@ -54,8 +58,11 @@ public class ReservationService {
         if (hasRoomOverlap(roomId, slot)) {
             throw new IllegalStateException("The room is already reserved for that time");
         }
-        return reservationRepository.saveAndFlush(
+        Reservation reservation = reservationRepository.saveAndFlush(
                 new Reservation(reservingPerson, room, null, slot));
+        reservationAuditService.record(
+                reservingPerson, reservation, ReservationEventType.CREATED, null, null, null);
+        return reservation;
     }
 
     @Transactional
@@ -68,8 +75,11 @@ public class ReservationService {
         if (hasEquipmentOverlap(equipmentId, slot)) {
             throw new IllegalStateException("The equipment is already reserved for that time");
         }
-        return reservationRepository.saveAndFlush(
+        Reservation reservation = reservationRepository.saveAndFlush(
                 new Reservation(reservingPerson, null, equipment, slot));
+        reservationAuditService.record(
+                reservingPerson, reservation, ReservationEventType.CREATED, null, null, null);
+        return reservation;
     }
 
     @Transactional
@@ -95,8 +105,8 @@ public class ReservationService {
                 throw new IllegalStateException("The equipment is already reserved for that time");
             }
         }
-        reservation.reschedule(slot);
-        return reservationRepository.saveAndFlush(reservation);
+        return transition(requestingPerson, reservation, ReservationEventType.RESCHEDULED,
+                () -> reservation.reschedule(slot));
     }
 
     @Transactional
@@ -104,8 +114,8 @@ public class ReservationService {
         Person requestingPerson = requireActor(actor, Action.RESERVE_RESOURCE);
         Reservation reservation = findReservationForUpdate(reservationId);
         requireOwnerOrAdmin(requestingPerson, reservation);
-        reservation.cancel();
-        return reservationRepository.saveAndFlush(reservation);
+        return transition(requestingPerson, reservation, ReservationEventType.CANCELLED,
+                reservation::cancel);
     }
 
     @Transactional
@@ -113,8 +123,8 @@ public class ReservationService {
         Person requestingPerson = requireActor(actor, Action.RESERVE_RESOURCE);
         Reservation reservation = findReservationForUpdate(reservationId);
         requireOwnerOrAdmin(requestingPerson, reservation);
-        reservation.checkIn();
-        return reservationRepository.saveAndFlush(reservation);
+        return transition(requestingPerson, reservation, ReservationEventType.CHECKED_IN,
+                reservation::checkIn);
     }
 
     @Transactional
@@ -122,8 +132,8 @@ public class ReservationService {
         Person requestingPerson = requireActor(actor, Action.RESERVE_RESOURCE);
         Reservation reservation = findReservationForUpdate(reservationId);
         requireOwnerOrAdmin(requestingPerson, reservation);
-        reservation.checkOut();
-        return reservationRepository.saveAndFlush(reservation);
+        return transition(requestingPerson, reservation, ReservationEventType.CHECKED_OUT,
+                reservation::checkOut);
     }
 
     @Transactional(readOnly = true)
@@ -131,12 +141,6 @@ public class ReservationService {
         Person requestingPerson = requireActor(actor, Action.VIEW_OWN_RESERVATIONS);
         return reservationRepository.findAllByUserIdOrderByStartTimeDesc(
                 requestingPerson.getUserID());
-    }
-
-    @Transactional(readOnly = true)
-    public List<Reservation> getReservationHistory(Person actor) {
-        requireActor(actor, Action.VIEW_RESERVATION_HISTORY);
-        return reservationRepository.findAll(Sort.by(Sort.Direction.DESC, "createdAt"));
     }
 
     @Transactional(readOnly = true)
@@ -172,6 +176,18 @@ public class ReservationService {
     private Reservation findReservationForUpdate(long reservationId) {
         return reservationRepository.findByIdForUpdate(reservationId)
                 .orElseThrow(() -> new IllegalArgumentException("Reservation does not exist"));
+    }
+
+    private Reservation transition(Person actor, Reservation reservation,
+                                   ReservationEventType eventType, Runnable stateChange) {
+        LocalDateTime previousStartTime = reservation.getStartTime();
+        LocalDateTime previousEndTime = reservation.getEndTime();
+        ReservationStatus previousStatus = reservation.getStatus();
+        stateChange.run();
+        Reservation saved = reservationRepository.saveAndFlush(reservation);
+        reservationAuditService.record(
+                actor, saved, eventType, previousStartTime, previousEndTime, previousStatus);
+        return saved;
     }
 
     private void requireOwnerOrAdmin(Person actor, Reservation reservation) {

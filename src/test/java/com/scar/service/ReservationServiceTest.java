@@ -1,9 +1,9 @@
 package com.scar.service;
 
 import com.scar.model.AccountCredential;
-import com.scar.model.Admin;
 import com.scar.model.Laboratory;
 import com.scar.model.Reservation;
+import com.scar.model.ReservationEventType;
 import com.scar.model.ReservationStatus;
 import com.scar.model.ResourceStatus;
 import com.scar.model.Student;
@@ -28,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ReservationServiceTest {
@@ -35,6 +36,7 @@ class ReservationServiceTest {
     private RoomRepository roomRepository;
     private EquipmentRepository equipmentRepository;
     private PersonRepository personRepository;
+    private ReservationAuditService reservationAuditService;
     private ReservationService reservationService;
 
     @BeforeEach
@@ -43,10 +45,12 @@ class ReservationServiceTest {
         roomRepository = mock(RoomRepository.class);
         equipmentRepository = mock(EquipmentRepository.class);
         personRepository = mock(PersonRepository.class);
+        reservationAuditService = mock(ReservationAuditService.class);
         AuthService authService = new AuthService(
                 personRepository, mock(AccountCredentialRepository.class));
         reservationService = new ReservationService(
-                reservationRepository, roomRepository, equipmentRepository, personRepository, authService);
+                reservationRepository, roomRepository, equipmentRepository, personRepository,
+                authService, reservationAuditService);
     }
 
     @Test
@@ -66,6 +70,8 @@ class ReservationServiceTest {
         assertEquals(student, reservation.getBookedBy());
         assertEquals(room, reservation.getRoom());
         assertEquals(ReservationStatus.RESERVED, reservation.getStatus());
+        verify(reservationAuditService).record(
+                student, reservation, ReservationEventType.CREATED, null, null, null);
     }
 
     @Test
@@ -99,26 +105,9 @@ class ReservationServiceTest {
 
         assertEquals(ReservationStatus.CANCELLED,
                 reservationService.cancel(owner, 50L).getStatus());
-    }
-
-    @Test
-    void onlyAdministratorsCanViewAllReservationHistory() {
-        Student student = student("STU-5");
-        when(personRepository.findById("STU-5")).thenReturn(Optional.of(student));
-
-        assertThrows(SecurityException.class,
-                () -> reservationService.getReservationHistory(student));
-    }
-
-    @Test
-    void persistedStudentRoleCannotBeReplacedByAnAdminArgument() {
-        String userId = "STU-ADMIN-SPOOF";
-        Admin forgedActor = new Admin("Sample", null, "Admin", LocalDate.of(1990, 1, 1),
-                "sample.admin@example.edu", userId);
-        when(personRepository.findById(userId)).thenReturn(Optional.of(student(userId)));
-
-        assertThrows(SecurityException.class,
-                () -> reservationService.getReservationHistory(forgedActor));
+        verify(reservationAuditService).record(
+                owner, reservation, ReservationEventType.CANCELLED,
+                slot().start(), slot().end(), ReservationStatus.RESERVED);
     }
 
     @Test
