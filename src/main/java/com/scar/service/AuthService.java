@@ -20,9 +20,11 @@ import java.util.Set;
 public class AuthService {
     private static final Map<Class<?>, Set<Action>> ROLE_PERMISSIONS = Map.of(
             Student.class, Set.of(
-                    Action.VIEW_AVAILABLE_ROOMS, Action.RESERVE_RESOURCE, Action.VIEW_OWN_RESERVATIONS),
+                    Action.VIEW_AVAILABLE_ROOMS, Action.RESERVE_RESOURCE, Action.VIEW_OWN_RESERVATIONS,
+                    Action.SUBMIT_FAULT_REPORT, Action.VIEW_OWN_FAULT_REPORTS),
             Instructor.class, Set.of(
-                    Action.VIEW_AVAILABLE_ROOMS, Action.RESERVE_RESOURCE, Action.VIEW_OWN_RESERVATIONS),
+                    Action.VIEW_AVAILABLE_ROOMS, Action.RESERVE_RESOURCE, Action.VIEW_OWN_RESERVATIONS,
+                    Action.SUBMIT_FAULT_REPORT, Action.VIEW_OWN_FAULT_REPORTS),
             Admin.class, Set.of(Action.values())
     );
 

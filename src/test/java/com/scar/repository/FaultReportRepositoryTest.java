@@ -53,6 +53,8 @@ class FaultReportRepositoryTest {
                 .findAllByReporterIdOrderByReportedAtDesc(reporter.getUserID()).size());
         assertEquals(report.getReportId(), faultReportRepository
                 .findAllByRoomIdOrderByReportedAtDesc(room.getRoomId()).get(0).getReportId());
+        assertEquals(report.getReportId(),
+                faultReportRepository.findByIdForUpdate(report.getReportId()).orElseThrow().getReportId());
     }
 
     @Test
