@@ -3,6 +3,7 @@ package com.scar.model;
 public enum Action {
     REGISTER_USER,
     VIEW_AVAILABLE_ROOMS,
+    RESERVE_RESOURCE,
     ADD_ROOM,
     UPDATE_ROOM,
     ASSIGN_LAB_INSTRUCTOR,

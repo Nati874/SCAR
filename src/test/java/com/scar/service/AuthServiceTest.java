@@ -78,6 +78,7 @@ class AuthServiceTest {
 
         assertFalse(authService.hasPermission(claimedAdmin, Action.ADD_ROOM));
         assertFalse(authService.hasPermission(persistedStudent, Action.ADD_ROOM));
+        assertTrue(authService.hasPermission(persistedStudent, Action.RESERVE_RESOURCE));
         assertFalse(authService.hasPermission(persistedStudent, "madeUpAction"));
     }
 

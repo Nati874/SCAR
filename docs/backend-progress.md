@@ -3,8 +3,8 @@
 ## Status
 
 - **Overall estimate:** approximately 45% by scope after the first room-management milestone; this remains a qualitative estimate.
-- **Current milestone:** Room listing/detail and lab-only instructor assignment implemented; first contributor batch is ready to commit.
-- **Verification:** Targeted facility, migration, mapping, and application tests pass.
+- **Current milestone:** Room/lab management and process-local authenticated session batches are implemented.
+- **Verification:** Targeted facility, migration, mapping, application, auth, and session tests pass. Full suite remains pending after the remaining batches.
 
 The database progress note tracks schema/configuration work, not the whole backend. The backend already has persisted identity and credentials, salted PBKDF2 password hashes, role checks in `AuthService`, facility services, reservation entities/repositories, and migration and service tests. The main gaps are end-to-end application workflows, REST endpoints, reservation orchestration, HTTP identity/authorization, fault reports, and deployment-safe configuration.
 
@@ -17,6 +17,7 @@ The database progress note tracks schema/configuration work, not the whole backe
 - Automated migration, repository, service, and application-context tests.
 - JavaFX login integration: the login app starts a non-web Spring context, calls `AuthService.login` off the UI thread, distinguishes invalid credentials from backend failures, checks the instructor selection against the persisted role, and closes the Spring context when the app exits.
 - V5 adds an optional instructor foreign key for laboratory rows only; facility services let admins assign/unassign instructors and let authorized users list or retrieve rooms.
+- `UserSession` retains the authenticated person in the local process, clears on application exit, and student/instructor roles now include the reservation permission.
 
 ## Contributor allocation and commit plan
 
@@ -24,8 +25,8 @@ The scope is local-only: JavaFX calls Spring services in-process with local H2. 
 
 | Commit | Contributor | Backend scope |
 | --- | --- | --- |
-| 1 of 5 | `nardiye` | Complete: room list/detail operations and instructor assignment restricted to laboratories; targeted tests pass |
-| 2 of 5 | `Nati874` | Local authenticated session and role-aware application access |
+| 1 of 5 | `nardiye` | Pushed as `ed37c4e`: room list/detail operations and instructor assignment restricted to laboratories |
+| 2 of 5 | `Nati874` | Implemented and targeted-tested: process-local session state and student/instructor reservation permission; push pending |
 | 3 of 5 | `nardiye` | Reservation service: booking, lifecycle, authorization, availability, and conflict prevention |
 | 4 of 5 | `nardiye` | Reservation audit events, admin history, and local analytics |
 | 5 of 5 | `Nati874` | Fault-report service/UI integration, local configuration hardening, and final verification/documentation |
@@ -34,10 +35,9 @@ This assigns 3/5 commits (60%) to `nardiye` and 2/5 (40%) to `Nati874`. Use one 
 
 ## Remaining roadmap
 
-1. Add authenticated session state and post-login navigation to role-appropriate application screens.
+1. Add post-login navigation and expose the authenticated user to role-appropriate local screens.
 2. Implement transactional reservation workflows, including availability and concurrency-safe conflict prevention.
-3. Decide whether REST endpoints are required for non-desktop clients; if so, add DTO-based APIs, input validation, consistent error handling, and API documentation.
-4. Enforce role permissions throughout authenticated application operations; the current JavaFX login verifies credentials but does not yet establish a reusable session.
+3. Enforce role permissions throughout authenticated application operations.
 5. Confirm fault-report lifecycle and relationships, then add the entity, migration, repository, service, and endpoints.
 6. Add explicit local/test profiles, isolated tests, externalized datasource settings, safe SQL initialization/H2 console defaults, and operational documentation.
 7. Complete end-to-end, concurrency, migration-upgrade, authorization, and legacy-database backup-copy verification.
@@ -56,4 +56,6 @@ This assigns 3/5 commits (60%) to `nardiye` and 2/5 (40%) to `Nati874`. Use one 
 - The JavaFX app calls `AuthService` directly; this work does not add a REST endpoint or a reusable authenticated session/dashboard transition.
 - The original proposal PDF was not text-extractable with the available local tools. Confirm its fault-report requirements before implementing that feature.
 - **2026-12-25 — Began contributor work split:** Assigned five local-only backend commits in a 3:2 ratio (`nardiye`/`Nati874`); first batch is laboratory instructor assignment and room workflows.
-- **2026-12-25 — Completed first batch:** Added V5 lab assignment schema and admin-gated assign/unassign operations; schema prevents lecture-room assignments and rejects non-instructor references. Added room list/detail methods and migration/service/mapping coverage. Targeted verification passes; commit/push pending.
+- **2026-12-25 — Completed first batch:** Added V5 lab assignment schema and admin-gated assign/unassign operations; schema prevents lecture-room assignments and rejects non-instructor references. Added room list/detail methods and migration/service/mapping coverage. Targeted verification passes; pushed as `ed37c4e`.
+- **2026-12-25 — First push:** `nardiye`'s room/lab batch was pushed as `ed37c4e`.
+- **2026-12-25 — Completed second batch:** Added process-local `UserSession`, connected sign-in/sign-out lifecycle to JavaFX startup/shutdown, and granted students/instructors the reservation action. Targeted tests pass; commit/push pending.
