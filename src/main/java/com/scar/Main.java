@@ -4,6 +4,7 @@ import com.scar.model.Instructor;
 import com.scar.model.Person;
 import com.scar.service.AuthenticationException;
 import com.scar.service.AuthService;
+import com.scar.service.UserSession;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -59,6 +60,7 @@ public final class Main {
 
         private ConfigurableApplicationContext applicationContext;
         private AuthService authService;
+        private UserSession userSession;
 
         @Override
         public void init() {
@@ -67,6 +69,7 @@ public final class Main {
                     .headless(false)
                     .run();
             authService = applicationContext.getBean(AuthService.class);
+            userSession = applicationContext.getBean(UserSession.class);
         }
 
         @Override
@@ -98,6 +101,9 @@ public final class Main {
 
         @Override
         public void stop() {
+            if (userSession != null) {
+                userSession.signOut();
+            }
             if (applicationContext != null) {
                 applicationContext.close();
             }
@@ -231,8 +237,9 @@ public final class Main {
                 if (instructorLogin && !(person instanceof Instructor)) {
                     feedback.setText("This account is not registered as an instructor.");
                 } else {
+                    userSession.signIn(person);
                     feedback.setStyle("-fx-text-fill: #28643b; -fx-font-size: 13px;");
-                    feedback.setText("Welcome, " + person.getFirstName() + ".");
+                    feedback.setText("Signed in as " + person.getFirstName() + ".");
                 }
                 passwordField.clear();
                 loginButton.setDisable(false);
