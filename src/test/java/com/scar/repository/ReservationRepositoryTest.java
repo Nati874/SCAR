@@ -3,6 +3,8 @@ package com.scar.repository;
 import com.scar.model.Equipment;
 import com.scar.model.Laboratory;
 import com.scar.model.Reservation;
+import com.scar.model.ReservationEvent;
+import com.scar.model.ReservationEventType;
 import com.scar.model.ReservationStatus;
 import com.scar.model.Student;
 import com.scar.model.TimeSlot;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,6 +37,9 @@ class ReservationRepositoryTest {
 
     @Autowired
     private ReservationRepository reservationRepository;
+
+    @Autowired
+    private ReservationEventRepository reservationEventRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -109,6 +115,59 @@ class ReservationRepositoryTest {
         reservationRepository.saveAndFlush(reservation);
         assertFalse(reservationRepository.existsRoomOverlap(
                 room.getRoomId(), BLOCKING_STATUSES, start, start.plusHours(1)));
+    }
+
+    @Test
+    void countsReservationStatusesAndResourceTypesWithinHalfOpenTimeRange() {
+        Student student = persistStudent();
+        Laboratory room = persistRoom();
+        Equipment equipment = new Equipment(
+                "Workstation", "Model X", "COMPUTER", true, LocalDate.of(2025, 1, 1));
+        entityManager.persist(equipment);
+        LocalDateTime from = LocalDateTime.of(2026, 3, 10, 10, 0);
+        LocalDateTime until = from.plusDays(1);
+        Reservation roomReservation = reservationRepository.saveAndFlush(
+                new Reservation(student, room, null, new TimeSlot(from.plusHours(1), from.plusHours(2))));
+        reservationRepository.saveAndFlush(
+                new Reservation(student, null, equipment, new TimeSlot(from.plusHours(3), from.plusHours(4))));
+        roomReservation.cancel();
+        reservationRepository.saveAndFlush(roomReservation);
+
+        assertEquals(2, reservationRepository.countByStartTimeGreaterThanEqualAndStartTimeLessThan(
+                from, until));
+        assertEquals(1, reservationRepository
+                .countByStatusAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+                        ReservationStatus.CANCELLED, from, until));
+        assertEquals(1, reservationRepository
+                .countByRoomIsNotNullAndStartTimeGreaterThanEqualAndStartTimeLessThan(from, until));
+        assertEquals(1, reservationRepository
+                .countByEquipmentIsNotNullAndStartTimeGreaterThanEqualAndStartTimeLessThan(from, until));
+    }
+
+    @Test
+    void persistsAndSearchesReservationAuditEventsWithPagination() {
+        Student student = persistStudent();
+        Laboratory room = persistRoom();
+        LocalDateTime start = LocalDateTime.of(2026, 3, 10, 10, 0);
+        Reservation reservation = reservationRepository.saveAndFlush(new Reservation(
+                student, room, null, new TimeSlot(start, start.plusHours(1))));
+        ReservationEvent event = reservationEventRepository.saveAndFlush(new ReservationEvent(
+                reservation, student, ReservationEventType.CREATED, null, null, null));
+        LocalDateTime from = event.getOccurredAt().minusMinutes(1);
+        LocalDateTime until = event.getOccurredAt().plusMinutes(1);
+
+        var page = reservationEventRepository.searchHistory(
+                from, until, student.getUserID(), reservation.getReservationId(),
+                ReservationEventType.CREATED, PageRequest.of(0, 1));
+
+        assertEquals(1, page.getTotalElements());
+        assertEquals(1, page.getContent().size());
+        assertEquals(event.getEventId(), page.getContent().get(0).getEventId());
+        assertEquals(ReservationStatus.RESERVED, page.getContent().get(0).getNewStatus());
+
+        var unfiltered = reservationEventRepository.searchHistory(
+                null, null, null, null, null, PageRequest.of(0, 10));
+        assertEquals(1, unfiltered.getTotalElements());
     }
 
     private Student persistStudent() {

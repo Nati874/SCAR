@@ -3,6 +3,8 @@ package com.scar;
 import com.scar.repository.FaultReportRepository;
 import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
+import com.scar.service.ReservationAnalyticsService;
+import com.scar.service.ReservationAuditService;
 import com.scar.service.ReservationService;
 import com.scar.service.UserSession;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,12 @@ class ScarApplicationTest {
     @Autowired
     private ReservationService reservationService;
 
+    @Autowired
+    private ReservationAuditService reservationAuditService;
+
+    @Autowired
+    private ReservationAnalyticsService reservationAnalyticsService;
+
     @Test
     void applicationStartsWithBackendServicesAndRepositories() {
         assertNotNull(authService);
@@ -44,5 +52,7 @@ class ScarApplicationTest {
         assertNotNull(faultReportRepository);
         assertNotNull(userSession);
         assertNotNull(reservationService);
+        assertNotNull(reservationAuditService);
+        assertNotNull(reservationAnalyticsService);
     }
 }
