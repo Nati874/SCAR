@@ -2,11 +2,11 @@
 
 ## Status
 
-- **Overall estimate:** approximately 65% by scope after reservation audit/history/analytics; this remains a qualitative estimate, not a measured metric.
-- **Current milestone:** Room/lab management, process-local authenticated session, reservation workflows, audit history, and basic admin analytics are implemented.
-- **Verification:** Targeted facility, migration, mapping, application, auth, session, reservation repository/service, audit, and analytics tests pass. Full suite remains pending after the remaining batches.
+- **Overall estimate:** approximately 70% by scope after reservation history/analytics, fault-report workflows, and local configuration hardening; this remains a qualitative estimate, not a measured metric.
+- **Current milestone:** Local backend services now cover rooms/labs, reservations, audit/history/analytics, and fault reports.
+- **Verification:** Full Maven test suite passes: 52 tests, 0 failures/errors. Targeted coverage includes local/test and legacy profile loading, fault-report authorization/lifecycle, reservation workflows, audit searches/analytics, and migrations.
 
-The database progress note tracks schema/configuration work, not the whole backend. The backend already has persisted identity and credentials, salted PBKDF2 password hashes, role checks in `AuthService`, facility and reservation services, and migration and service tests. The main gaps are JavaFX workflow integration, reservation audit events/history/analytics, fault-report workflows, and deployment-safe local configuration. REST endpoints and HTTP authentication are out of scope for the selected local-only architecture.
+The database progress note tracks schema/configuration work, not the whole backend. The backend now has persisted identity and credentials, salted PBKDF2 password hashes, role checks, facility/reservation/fault-report services, and migration and service tests. Remaining gaps are JavaFX workflow integration, realistic concurrency/end-to-end verification, and final business-policy decisions. REST endpoints and HTTP authentication are out of scope for the selected local-only architecture.
 
 ## Delivered
 
@@ -20,6 +20,8 @@ The database progress note tracks schema/configuration work, not the whole backe
 - `UserSession` retains the authenticated person in the local process, clears on application exit, and student/instructor roles now include the reservation permission.
 - `ReservationService` implements room/equipment booking, rescheduling, cancellation, check-in/check-out, own-reservation listing, and slot-based availability. It rechecks persisted roles, enforces owner/admin access, and locks resources while checking overlapping active bookings.
 - `ReservationEvent` and Flyway V6 append a timestamped actor/action plus before/after status and time snapshot for each reservation create or lifecycle change. Admin history is role-gated, filterable, and paginated; admin analytics summarize bookings by status and resource type over a requested time interval.
+- `FaultReportService` lets students and instructors report a room/equipment issue and read their own reports; admins can filter reports by status and transition them through the existing lifecycle. Authorization uses the persisted role, and report status changes lock the report row.
+- Local configuration now defaults to an in-process Spring application and file-backed H2 profile, disables SQL init/logging/H2 console, supports environment-configured local database location/credentials, and provides an isolated in-memory test profile.
 
 ## Contributor allocation and commit plan
 
@@ -27,20 +29,29 @@ The scope is local-only: JavaFX calls Spring services in-process with local H2. 
 
 | Commit | Contributor | Backend scope |
 | --- | --- | --- |
-| 1 of 5 | `nardiye` | Pushed as `ed37c4e`: room list/detail operations and instructor assignment restricted to laboratories |
-| 2 of 5 | `Nati874` | Pushed as `4ce86b5`: process-local session state and student/instructor reservation permission |
-| 3 of 5 | `nardiye` | Pushed as `4125b44`: reservation booking, lifecycle, authorization, availability, and conflict prevention |
-| 4 of 5 | `nardiye` | Implemented and targeted-tested: reservation audit events, admin history, and local analytics |
-| 5 of 5 | `Nati874` | Fault-report service/UI integration, local configuration hardening, and final verification/documentation |
+| 1 of 15 | `nardiye` | Add laboratory instructor assignment schema and mapping |
+| 2 of 15 | `nardiye` | Add admin-gated lab assignment operations and tests |
+| 3 of 15 | `nardiye` | Document room and lab workflows |
+| 4 of 15 | `Nati874` | Add process-local authenticated session |
+| 5 of 15 | `Nati874` | Connect JavaFX login to local session state |
+| 6 of 15 | `Nati874` | Grant reservation permissions to students and instructors |
+| 7 of 15 | `nardiye` | Add locking repositories and persisted-role permissions |
+| 8 of 15 | `nardiye` | Implement transactional reservation workflows |
+| 9 of 15 | `nardiye` | Apply reservations to resource availability |
+| 10 of 15 | `nardiye` | Add reservation event schema and mappings |
+| 11 of 15 | `nardiye` | Record reservation lifecycle events and admin history |
+| 12 of 15 | `nardiye` | Add admin reservation analytics |
+| 13 of 15 | `Nati874` | Implement fault-report workflows and role policy |
+| 14 of 15 | `Nati874` | Harden local/test profiles and datasource settings |
+| 15 of 15 | `Nati874` | Update progress and local setup documentation |
 
-This assigns 3/5 commits (60%) to `nardiye` and 2/5 (40%) to `Nati874`. Use one authenticated GitHub push account at a time; keep pushes at least 5 and at most 20 minutes apart. Use the specified contributor names/emails as commit identities. Do not stage `docs/collaborators.txt` or generated `out/`.
+This assigns 9/15 commits (60%) to `nardiye` and 6/15 (40%) to `Nati874`. The same single push account is used for the published branch; commit authorship uses the specified contributor names and emails. Do not stage `docs/collaborators.txt` or generated `out/`.
 
 ## Remaining roadmap
 
-1. Add post-login navigation and connect room, reservation, history, and analytics operations to role-appropriate JavaFX screens.
-2. Confirm fault-report lifecycle and relationships, then add service operations, role policy, UI integration, and tests.
-3. Add explicit local/test profiles, isolated tests, configurable local database location, safe SQL initialization/H2 console defaults, and backup/restore documentation.
-4. Complete end-to-end, concurrency, migration-upgrade, authorization, and legacy-database backup-copy verification.
+1. Add post-login navigation and connect room, reservation, history, analytics, and fault-report operations to role-appropriate JavaFX screens.
+2. Complete end-to-end and concurrency verification, including a real legacy-database backup-copy migration test.
+3. Confirm longer-term policy choices for reservation approvals, no-shows, utilization hours, and fault-report resolution responsibilities.
 
 ## Progress log
 
@@ -54,12 +65,9 @@ This assigns 3/5 commits (60%) to `nardiye` and 2/5 (40%) to `Nati874`. Use one 
 - The login screen has an instructor checkbox; authenticated role must come from the persisted account, never from that UI selection.
 - No default/test account is provisioned for interactive login; use an existing account in the local database.
 - The JavaFX app calls Spring services directly in-process; do not add REST endpoints for the selected local-only scope.
-- The original proposal PDF was not text-extractable with the available local tools. Confirm its fault-report requirements before implementing that feature.
-- **2026-12-25 — Began contributor work split:** Assigned five local-only backend commits in a 3:2 ratio (`nardiye`/`Nati874`); first batch is laboratory instructor assignment and room workflows.
-- **2026-12-25 — Completed first batch:** Added V5 lab assignment schema and admin-gated assign/unassign operations; schema prevents lecture-room assignments and rejects non-instructor references. Added room list/detail methods and migration/service/mapping coverage. Targeted verification passes; pushed as `ed37c4e`.
-- **2026-12-25 — First push:** `nardiye`'s room/lab batch was pushed as `ed37c4e`.
-- **2026-12-25 — Completed second batch:** Added process-local `UserSession`, connected sign-in/sign-out lifecycle to JavaFX startup/shutdown, and granted students/instructors the reservation action. Targeted tests pass.
-- **2026-12-25 — Second push:** `Nati874`'s session batch was pushed as `4ce86b5`.
-- **2026-12-25 — Implemented reservation service batch:** Added transactional room/equipment booking, rescheduling, cancellation, check-in/check-out, own-reservation reads, slot-based availability, resource locking, overlap rejection, persisted-role authorization, and ownership checks. Rescheduling rejects unavailable resources without mutating the reservation. Targeted reservation, repository, facility, auth, and application-context tests pass.
-- **2026-12-25 — Third push:** `nardiye`'s reservation workflow batch was pushed as `4125b44`.
-- **2026-12-25 — Implemented reservation audit/history/analytics batch:** Added V6 event persistence with actor and before/after snapshots, admin-only filtered/paginated history, and time-range counts by status and resource type. Event writes participate in the reservation transaction. Analytics intentionally report booking counts rather than utilization because operating hours and capacity rules are not defined. Targeted migration, mapping, repository, audit, analytics, authorization, and application-context tests pass.
+- Fault-report backend operations are implemented; end-user/admin JavaFX screens and post-login navigation are still missing.
+- The original proposal PDF was not text-extractable with the available local tools. Confirm unresolved fault-report and reservation policy details against the proposal.
+- **2026-12-25 — Expanded the backend history to 15 commits:** Split each of the five feature batches into three focused commits, preserving all code and tests. The resulting author distribution is 9 commits for `nardiye` and 6 for `Nati874`.
+- **2026-12-25 — Room and identity milestones:** Commits 1–3 add lab assignment; commits 4–6 add process-local session state and role permissions.
+- **2026-12-25 — Reservation and audit milestones:** Commits 7–9 add reservation workflows and availability checks; commits 10–12 add reservation audit history and analytics.
+- **2026-12-25 — Fault-report and configuration milestone:** Commits 13–15 add fault-report operations, local/test configuration, and progress/setup documentation. Full Maven suite passes with 52 tests. JavaFX navigation/screens remain separate follow-on work.

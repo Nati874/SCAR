@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Roadmap:** 16/21 items implemented (~76%). Items 1-15 are pushed; item 16 (reservation audit persistence) is implemented in the current backend batch. Configuration items 17-21 remain.
-- **Estimated completion:** schema ~92%, configuration ~60%, combined ~76%. Scope-based estimates, not measured metrics.
-- **Verification:** Full Maven test suite passes: 45 tests, 0 failures/errors.
+- **Roadmap:** 21/21 planned schema/configuration items implemented. Items 1-15 are pushed; V6 audit persistence and configuration items 17-21 are in the current backend batch.
+- **Estimated completion:** schema ~95%, configuration ~90%, combined ~93%. Scope-based estimates, not measured metrics; legacy database backup-copy verification remains.
+- **Verification:** Full Maven test suite passes: 52 tests, 0 failures/errors.
 
 ## Roadmap
 
@@ -24,11 +24,11 @@
 14. Verify mappings, foreign keys, discriminators, and schema contract — pushed, `ed37f52`.
 15. Use Flyway as the test schema source; remove test-only Hibernate `create-drop` — pushed, `ed37f52`.
 16. Add reservation audit event schema and integrity tests — implemented in V6; included in the current backend batch.
-17. Add explicit local H2 profile and disable console by default — pending.
-18. Isolate in-memory test profile — pending.
-19. Externalize connection settings — pending.
-20. Disable implicit SQL initialization; make demo data opt-in if needed — pending.
-21. Document setup, migration, backup/restore, and recovery — pending.
+17. Add explicit local H2 profile and disable console by default — implemented in the current backend batch.
+18. Isolate in-memory test profile — implemented in the current backend batch.
+19. Externalize connection settings — implemented for local H2 file path and credentials.
+20. Disable implicit SQL initialization; make demo data opt-in if needed — implemented; no seed data is enabled.
+21. Document setup, migration, backup/restore, and recovery — documented in `database-design.md`.
 
 Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1-4 (`c2d8804`, `578eead`, `ed37f52`, `77302a5`) are pushed. Commit 2 followed commit 1 by 20m37s; commit 3 followed commit 2 by 39m49s, exceeding the requested 15m interval; commit 4 followed commit 3 by 10m43s. The unrelated `4699afa` UI commit was preserved between commits 2 and 3. The final progress-report commit is scheduled 10 minutes after commit 4.
 
@@ -38,7 +38,7 @@ Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1
 - **14 declared foreign keys:** 5 in V1, 3 in V3, 3 in V4, 1 in V5, and 2 in V6.
 - Flyway V1-V6 own the schema; Hibernate validates it. Repository and application tests use Flyway migrations. The separate `model_tables.sql` test remains only as the seven-table pre-Flyway legacy fixture.
 - V6 stores append-only reservation lifecycle events with actor, timestamp, and before/after state snapshots; indexes support chronological admin history and filtering by reservation or actor.
-- H2 is file-backed by default; `legacy-db-baseline` is opt-in. SQL initialization is still always enabled and the H2 console is enabled. No source seed script/sample dataset exists.
+- H2 is file-backed by default; `legacy-db-baseline` is opt-in. SQL initialization, SQL logging, H2 console, and web mode are disabled by default. No source seed script/sample dataset exists.
 
 ## Fault-report implementation decisions
 
@@ -65,4 +65,5 @@ Use `Gech1010 <gechtujuba2@gmail.com>` for each commit. GitHub push authenticati
 ## Reservation audit addition
 
 - Implemented in the current backend work batch: Flyway V6, append-only event model/repository, admin-filtered/paginated audit reads, and status/resource-type count summaries.
-- Migration verification expects six fresh-database migrations and five migrations after legacy baseline V1; all 45 Maven tests pass.
+- Migration verification expects six fresh-database migrations and five migrations after legacy baseline V1; all 52 Maven tests pass.
+- Local/test profiles, environment-configured file location/credentials, safe startup defaults, and backup/restore notes were added in the current backend batch.
