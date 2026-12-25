@@ -62,7 +62,8 @@ class ModelTablesSchemaTest {
         Set<String> tables = new HashSet<>();
         Set<String> applicationTables = Set.of(
                 "people", "students", "instructors", "admins", "rooms",
-                "account_credentials", "equipment", "reservations", "fault_reports"
+                "account_credentials", "equipment", "reservations", "fault_reports",
+                "reservation_events"
         );
 
         try (var connection = dataSource.getConnection();
@@ -75,10 +76,12 @@ class ModelTablesSchemaTest {
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
                 "account_credentials", "equipment", "reservations", "fault_reports",
+                "reservation_events",
                 "flyway_schema_history"
         ), tables);
 
         Map<String, String> faultReportForeignKeys = new HashMap<>();
+        Map<String, String> reservationEventForeignKeys = new HashMap<>();
         Map<String, String> roomForeignKeys = new HashMap<>();
         int foreignKeyCount = 0;
         try (var connection = dataSource.getConnection()) {
@@ -91,6 +94,10 @@ class ModelTablesSchemaTest {
                             faultReportForeignKeys.put(
                                     keys.getString("FKCOLUMN_NAME").toUpperCase(Locale.ROOT),
                                     keys.getString("PKTABLE_NAME").toUpperCase(Locale.ROOT));
+                        } else if ("reservation_events".equals(table)) {
+                            reservationEventForeignKeys.put(
+                                    keys.getString("FKCOLUMN_NAME").toUpperCase(Locale.ROOT),
+                                    keys.getString("PKTABLE_NAME").toUpperCase(Locale.ROOT));
                         } else if ("rooms".equals(table)) {
                             roomForeignKeys.put(
                                     keys.getString("FKCOLUMN_NAME").toUpperCase(Locale.ROOT),
@@ -101,8 +108,12 @@ class ModelTablesSchemaTest {
             }
         }
 
-        assertEquals(12, foreignKeyCount);
+        assertEquals(14, foreignKeyCount);
         assertEquals("INSTRUCTORS", roomForeignKeys.get("ASSIGNED_INSTRUCTOR_ID"));
+        assertEquals(Map.of(
+                "RESERVATION_ID", "RESERVATIONS",
+                "ACTOR_ID", "PEOPLE"
+        ), reservationEventForeignKeys);
         assertEquals(Map.of(
                 "REPORTED_BY", "PEOPLE",
                 "ROOM_ID", "ROOMS",
@@ -139,15 +150,19 @@ class ModelTablesSchemaTest {
                 LocalDateTime.of(2026, 12, 23, 9, 0),
                 LocalDateTime.of(2026, 12, 23, 10, 0));
         Reservation reservation = new Reservation(student, lectureRoom, null, slot);
+        ReservationEvent reservationEvent = new ReservationEvent(
+                reservation, admin, ReservationEventType.CREATED, null, null, null);
         FaultReport roomReport = new FaultReport(admin, laboratory, null, "Broken room light");
         FaultReport equipmentReport = new FaultReport(
                 instructor, null, computer, "Workstation does not start");
         entityManager.persist(reservation);
+        entityManager.persist(reservationEvent);
         entityManager.persist(roomReport);
         entityManager.persist(equipmentReport);
         entityManager.flush();
 
         Long reservationId = reservation.getReservationId();
+        Long reservationEventId = reservationEvent.getEventId();
         Long roomReportId = roomReport.getReportId();
         Long equipmentReportId = equipmentReport.getReportId();
         Long computerId = computer.getEquipmentId();
@@ -169,6 +184,10 @@ class ModelTablesSchemaTest {
         assertEquals("STU-100", persistedReservation.getBookedBy().getUserID());
         assertEquals("Lecture Room 204", persistedReservation.getRoom().getName());
         assertNotNull(persistedReservation.getCreatedAt());
+        ReservationEvent persistedEvent = entityManager.find(ReservationEvent.class, reservationEventId);
+        assertEquals("ADM-100", persistedEvent.getActor().getUserID());
+        assertEquals(ReservationEventType.CREATED, persistedEvent.getEventType());
+        assertEquals(ReservationStatus.RESERVED, persistedEvent.getNewStatus());
 
         FaultReport persistedRoomReport = entityManager.find(FaultReport.class, roomReportId);
         assertEquals("ADM-100", persistedRoomReport.getReportedBy().getUserID());

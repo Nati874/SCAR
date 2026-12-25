@@ -25,10 +25,11 @@ class FlywayMigrationTest {
         String url = "jdbc:h2:mem:scar_flyway_fresh;DB_CLOSE_DELAY=-1";
         MigrateResult result = flyway(url).migrate();
 
-        assertEquals(5, result.migrationsExecuted);
+        assertEquals(6, result.migrationsExecuted);
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
                 "account_credentials", "equipment", "reservations", "fault_reports",
+                "reservation_events",
                 "flyway_schema_history"
         ), tableNames(url));
     }
@@ -62,7 +63,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
-        assertEquals(4, result.migrationsExecuted);
+        assertEquals(5, result.migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "sa", "");
              var statement = connection.createStatement();
              var resultSet = statement.executeQuery("""
@@ -251,6 +252,49 @@ class FlywayMigrationTest {
                     INSERT INTO rooms (room_type, room_name, block, status, assigned_instructor_id)
                     VALUES ('LABORATORY', 'Invalid Instructor', 'Block A', 'AVAILABLE', 'MISSING')
                     """));
+        }
+    }
+
+    @Test
+    void reservationEventsRequireValidActorsReferencesAndTypes() throws Exception {
+        String url = "jdbc:h2:mem:scar_flyway_reservation_events;DB_CLOSE_DELAY=-1";
+        flyway(url).migrate();
+
+        try (var connection = DriverManager.getConnection(url, "sa", "");
+             var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                    INSERT INTO people (user_id, person_type, first_name, last_name, email)
+                    VALUES ('STU-EVENT', 'STUDENT', 'Test', 'Actor', 'event@example.edu')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status)
+                    VALUES ('LABORATORY', 'Event lab', 'Block A', 'AVAILABLE')
+                    """);
+            statement.executeUpdate("""
+                    INSERT INTO reservations (user_id, room_id, start_time, end_time)
+                    SELECT 'STU-EVENT', room_id, TIMESTAMP '2026-01-01 10:00:00',
+                           TIMESTAMP '2026-01-01 11:00:00'
+                    FROM rooms WHERE room_name = 'Event lab'
+                    """);
+            long reservationId;
+            try (var resultSet = statement.executeQuery(
+                    "SELECT reservation_id FROM reservations")) {
+                assertTrue(resultSet.next());
+                reservationId = resultSet.getLong(1);
+            }
+
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO reservation_events (
+                        reservation_id, actor_id, event_type, new_start_time, new_end_time, new_status
+                    ) VALUES (%d, 'STU-EVENT', 'UNKNOWN', TIMESTAMP '2026-01-01 10:00:00',
+                              TIMESTAMP '2026-01-01 11:00:00', 'RESERVED')
+                    """.formatted(reservationId)));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO reservation_events (
+                        reservation_id, actor_id, event_type, new_start_time, new_end_time, new_status
+                    ) VALUES (%d, 'MISSING-ACTOR', 'CREATED', TIMESTAMP '2026-01-01 10:00:00',
+                              TIMESTAMP '2026-01-01 11:00:00', 'RESERVED')
+                    """.formatted(reservationId)));
         }
     }
 
