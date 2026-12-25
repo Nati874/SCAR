@@ -3,6 +3,7 @@ package com.scar;
 import com.scar.repository.FaultReportRepository;
 import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
+import com.scar.service.ReservationService;
 import com.scar.service.UserSession;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,11 +34,15 @@ class ScarApplicationTest {
     @Autowired
     private UserSession userSession;
 
+    @Autowired
+    private ReservationService reservationService;
+
     @Test
     void applicationStartsWithBackendServicesAndRepositories() {
         assertNotNull(authService);
         assertNotNull(facilityService);
         assertNotNull(faultReportRepository);
         assertNotNull(userSession);
+        assertNotNull(reservationService);
     }
 }
