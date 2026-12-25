@@ -2,6 +2,7 @@ package com.scar.service;
 
 import com.scar.model.Admin;
 import com.scar.model.Computer;
+import com.scar.model.Instructor;
 import com.scar.model.Laboratory;
 import com.scar.model.ResourceStatus;
 import com.scar.model.Room;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -38,7 +40,8 @@ class FacilityServiceTest {
         personRepository = mock(PersonRepository.class);
         AuthService authService = new AuthService(
                 personRepository, mock(AccountCredentialRepository.class));
-        facilityService = new FacilityService(roomRepository, equipmentRepository, authService);
+        facilityService = new FacilityService(
+                roomRepository, equipmentRepository, personRepository, authService);
     }
 
     @Test
@@ -79,6 +82,43 @@ class FacilityServiceTest {
         assertThrows(IllegalArgumentException.class,
                 () -> facilityService.addComputer(admin, 13L,
                         new Computer("Desktop 2", "Model Y", true, null)));
+    }
+
+    @Test
+    void administratorsCanAssignAndUnassignOnlyInstructorAccountsOnLabs() {
+        Admin admin = new Admin("Sample", null, "Admin", null, "admin@example.edu", "ADM-3");
+        Instructor instructor = new Instructor(
+                "Sample", null, "Instructor", null, "instructor@example.edu", "INS-3");
+        Laboratory lab = new Laboratory("Computing Lab", "Block B");
+        when(personRepository.findById("ADM-3")).thenReturn(Optional.of(admin));
+        when(personRepository.findById("INS-3")).thenReturn(Optional.of(instructor));
+        when(roomRepository.findById(12L)).thenReturn(Optional.of(lab));
+        when(roomRepository.save(lab)).thenReturn(lab);
+
+        assertEquals(lab, facilityService.assignInstructorToLab(admin, 12L, "INS-3"));
+        assertEquals(instructor, lab.getAssignedInstructor());
+
+        assertEquals(lab, facilityService.unassignInstructorFromLab(admin, 12L));
+        assertNull(lab.getAssignedInstructor());
+
+        Room lectureRoom = new Room("Lecture Room", "Block A");
+        when(roomRepository.findById(13L)).thenReturn(Optional.of(lectureRoom));
+        assertThrows(IllegalArgumentException.class,
+                () -> facilityService.assignInstructorToLab(admin, 13L, "INS-3"));
+    }
+
+    @Test
+    void onlyPersistedInstructorAccountsCanBeAssignedToLabs() {
+        Admin admin = new Admin("Sample", null, "Admin", null, "admin@example.edu", "ADM-4");
+        Student student = new Student(
+                "Sample", null, "Student", null, "student@example.edu", "STU-4", 1, "Computing");
+        Laboratory lab = new Laboratory("Computing Lab", "Block B");
+        when(personRepository.findById("ADM-4")).thenReturn(Optional.of(admin));
+        when(personRepository.findById("STU-4")).thenReturn(Optional.of(student));
+        when(roomRepository.findById(14L)).thenReturn(Optional.of(lab));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> facilityService.assignInstructorToLab(admin, 14L, "STU-4"));
     }
 
     @Test
