@@ -15,6 +15,18 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+    long countByStartTimeGreaterThanEqualAndStartTimeLessThan(
+            LocalDateTime fromTime, LocalDateTime untilTime);
+
+    long countByStatusAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+            ReservationStatus status, LocalDateTime fromTime, LocalDateTime untilTime);
+
+    long countByRoomIsNotNullAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+            LocalDateTime fromTime, LocalDateTime untilTime);
+
+    long countByEquipmentIsNotNullAndStartTimeGreaterThanEqualAndStartTimeLessThan(
+            LocalDateTime fromTime, LocalDateTime untilTime);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT reservation FROM Reservation reservation "
             + "WHERE reservation.reservationId = :reservationId")
