@@ -42,7 +42,7 @@ import java.util.Map;
 public class StudentDashboard extends BorderPane {
     private static final String NAVY = "#293748";
     private static final String CORAL = "#FF766B";
-    private static final String BACKGROUND = "#D9D9D9";
+    private static final String BACKGROUND = "#F3F5F9";
     private static final String MUTED = "#65717E";
     private static final String CARD_STYLE =
             "-fx-background-color: white; -fx-background-radius: 20;"
@@ -58,7 +58,7 @@ public class StudentDashboard extends BorderPane {
     private ParallelTransition sectionTransition;
 
     public StudentDashboard() {
-        setStyle("-fx-background-color: " + BACKGROUND + ";");
+        setStyle("-fx-background-color: " + NAVY + ";");
         setLeft(createSidebar());
         setCenter(content);
         content.setStyle("-fx-background-color: " + BACKGROUND + ";");
