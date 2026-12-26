@@ -1,6 +1,5 @@
 package com.scar;
 
-import com.scar.model.Instructor;
 import com.scar.model.Person;
 import com.scar.service.AuthenticationException;
 import com.scar.service.AuthService;
@@ -12,8 +11,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
@@ -22,6 +21,7 @@ import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
@@ -55,6 +55,7 @@ public final class Main {
         private static final double SCREEN_HEIGHT = 542;
         private static final String NAVY = "#293748";
         private static final String CORAL = "#FF766B";
+        private static final String UI_FONT = "Glacial Indifference";
         private static final Logger LOGGER = LoggerFactory.getLogger(LoginScreen.class);
 
         private ConfigurableApplicationContext applicationContext;
@@ -73,6 +74,9 @@ public final class Main {
 
         @Override
         public void start(Stage primaryStage) {
+            loadFont("/fonts/GlacialIndifference-Regular.ttf");
+            loadFont("/fonts/GlacialIndifference-SemiBold.ttf");
+            loadFont("/fonts/GlacialIndifference-Bold.ttf");
             Image illustration = loadImage(
                     "/images/login-sidebar-illustration.png",
                     "Login sidebar illustration"
@@ -120,9 +124,13 @@ public final class Main {
             VBox form = createLoginForm();
             form.setPrefWidth(440);
             form.setMaxWidth(440);
+            StackPane formColumn = new StackPane(form);
+            formColumn.setAlignment(Pos.CENTER);
+            formColumn.setMinWidth(0);
+            HBox.setHgrow(formColumn, Priority.ALWAYS);
 
-            HBox content = new HBox(40, sidebar, form);
-            content.setAlignment(Pos.CENTER);
+            HBox content = new HBox(40, sidebar, formColumn);
+            content.setAlignment(Pos.CENTER_LEFT);
 
             BorderPane page = new BorderPane();
             page.setCenter(content);
@@ -170,76 +178,78 @@ public final class Main {
 
         private VBox createLoginForm() {
             Label heading = new Label("Hello Again");
-            heading.setFont(Font.font("Arial", FontWeight.BOLD, 36));
+            heading.setFont(Font.font(UI_FONT, FontWeight.BOLD, 36));
             heading.setTextFill(Color.web(CORAL));
 
             Label subheading = new Label("Let's Get Started");
-            subheading.setFont(Font.font("Arial", FontWeight.BOLD, 18));
+            subheading.setFont(Font.font(UI_FONT, FontWeight.BOLD, 18));
             subheading.setTextFill(Color.web("#555555"));
 
-            Label emailLabel = new Label("Email");
             TextField emailField = new TextField();
-            emailField.setPromptText("name@email.com");
+            emailField.setPromptText("Email");
             emailField.setAccessibleText("Email address");
             styleInput(emailField);
 
-            Label passwordLabel = new Label("Password");
             PasswordField passwordField = new PasswordField();
-            passwordField.setPromptText("Enter your password");
+            passwordField.setPromptText("Password");
             passwordField.setAccessibleText("Password");
             styleInput(passwordField);
 
             Label feedback = new Label();
             feedback.setWrapText(true);
-            feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 12px;");
+            feedback.setFont(Font.font(UI_FONT, 12));
+            feedback.setTextFill(Color.web("#a63e38"));
 
-            CheckBox instructorCheckBox = new CheckBox("Instructor");
-            instructorCheckBox.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 15px;");
+            Hyperlink resetPassword = new Hyperlink("Reset Password");
+            resetPassword.setFont(Font.font(UI_FONT, 15));
+            resetPassword.setTextFill(Color.web("#555555"));
+            resetPassword.setAccessibleText("Reset password");
+            resetPassword.setOnAction(event -> setFeedback(
+                    feedback,
+                    "Password reset is not available yet. Contact support.",
+                    "#555555"
+            ));
+            HBox resetRow = new HBox(resetPassword);
+            resetRow.setAlignment(Pos.CENTER_RIGHT);
 
             Button loginButton = new Button("Sign In");
             loginButton.setPrefHeight(66);
             loginButton.setMaxWidth(Double.MAX_VALUE);
+            loginButton.setFont(Font.font(UI_FONT, FontWeight.SEMI_BOLD, 22));
             loginButton.setStyle(
                     "-fx-background-color: " + NAVY + ";"
                             + "-fx-text-fill: white;"
-                            + "-fx-font-size: 22px;"
                             + "-fx-font-weight: bold;"
                             + "-fx-background-radius: 12px;"
                             + "-fx-cursor: hand;"
             );
             loginButton.setOnAction(event -> {
-                feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 12px;");
+                setFeedback(feedback, "", "#a63e38");
                 String email = emailField.getText().trim();
                 String password = passwordField.getText();
                 if (email.isEmpty() || password.isEmpty()) {
-                    feedback.setText("Enter your email and password to continue.");
+                    setFeedback(feedback, "Enter your email and password to continue.", "#a63e38");
                 } else if (!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
-                    feedback.setText("Enter a valid email address.");
+                    setFeedback(feedback, "Enter a valid email address.", "#a63e38");
                 } else {
-                    authenticate(email, password, instructorCheckBox.isSelected(),
-                            feedback, passwordField, loginButton);
+                    authenticate(email, password, feedback, passwordField, loginButton);
                 }
             });
 
             VBox form = new VBox(10,
-                    heading, subheading, emailLabel, emailField,
-                    passwordLabel, passwordField,
-                    instructorCheckBox, feedback, loginButton
+                    heading, subheading, emailField, passwordField,
+                    resetRow, feedback, loginButton
             );
             form.setAlignment(Pos.CENTER_LEFT);
             form.setFillWidth(true);
-            emailLabel.setStyle("-fx-text-fill: #555555; -fx-font-size: 15px;");
-            passwordLabel.setStyle("-fx-text-fill: #555555; -fx-font-size: 15px;");
-            VBox.setMargin(subheading, new Insets(20, 0, 10, 0));
+            VBox.setMargin(subheading, new Insets(20, 0, 16, 0));
             emailField.setMaxWidth(Double.MAX_VALUE);
             passwordField.setMaxWidth(Double.MAX_VALUE);
-            VBox.setMargin(passwordLabel, new Insets(5, 0, 0, 0));
-            VBox.setMargin(instructorCheckBox, new Insets(8, 0, 0, 0));
             VBox.setMargin(loginButton, new Insets(8, 0, 0, 0));
             return form;
         }
 
-        private void authenticate(String email, String password, boolean instructorLogin,
+        private void authenticate(String email, String password,
                                   Label feedback, PasswordField passwordField, Button loginButton) {
             Task<Person> authenticationTask = new Task<>() {
                 @Override
@@ -249,27 +259,25 @@ public final class Main {
             };
 
             loginButton.setDisable(true);
-            feedback.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 12px;");
-            feedback.setText("Signing in...");
+            setFeedback(feedback, "Signing in...", NAVY);
             authenticationTask.setOnSucceeded(event -> {
                 Person person = authenticationTask.getValue();
-                if (instructorLogin && !(person instanceof Instructor)) {
-                    feedback.setText("This account is not registered as an instructor.");
-                } else {
-                    userSession.signIn(person);
-                    feedback.setStyle("-fx-text-fill: #28643b; -fx-font-size: 13px;");
-                    feedback.setText("Signed in as " + person.getFirstName() + ".");
-                }
+                userSession.signIn(person);
+                setFeedback(feedback, "Signed in as " + person.getFirstName() + ".", "#28643b");
                 passwordField.clear();
                 loginButton.setDisable(false);
             });
             authenticationTask.setOnFailed(event -> {
                 Throwable failure = authenticationTask.getException();
                 if (failure instanceof AuthenticationException) {
-                    feedback.setText("Invalid email or password.");
+                    setFeedback(feedback, "Invalid email or password.", "#a63e38");
                 } else {
                     LOGGER.error("Login authentication failed", failure);
-                    feedback.setText("Login is temporarily unavailable. Please try again.");
+                    setFeedback(
+                            feedback,
+                            "Login is temporarily unavailable. Please try again.",
+                            "#a63e38"
+                    );
                 }
                 loginButton.setDisable(false);
             });
@@ -281,6 +289,7 @@ public final class Main {
 
         private void styleInput(TextField field) {
             field.setPrefHeight(64);
+            field.setFont(Font.font(UI_FONT, 17));
             field.setStyle(
                     "-fx-background-color: white;"
                             + "-fx-background-radius: 12px;"
@@ -289,6 +298,24 @@ public final class Main {
                             + "-fx-font-size: 17px;"
                             + "-fx-padding: 0 16px;"
             );
+        }
+
+        private void setFeedback(Label feedback, String message, String color) {
+            feedback.setText(message);
+            feedback.setTextFill(Color.web(color));
+        }
+
+        private void loadFont(String resourcePath) {
+            try (InputStream stream = Main.class.getResourceAsStream(resourcePath)) {
+                if (stream == null) {
+                    throw new IllegalStateException("Missing login font: " + resourcePath);
+                }
+                if (Font.loadFont(stream, 16) == null) {
+                    throw new IllegalStateException("Could not load login font: " + resourcePath);
+                }
+            } catch (IOException exception) {
+                throw new IllegalStateException("Could not load login font: " + resourcePath, exception);
+            }
         }
 
         private Image loadImage(String resourcePath, String description) {
