@@ -6,7 +6,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Login screen | Done | JavaFX form calls the existing authentication service; backend progress and verification are tracked in `backend-progress.md`. |
+| Login screen | Done | JavaFX form calls the existing authentication service. The refreshed design uses `src/main/resources/images/login-sidebar-illustration.png` and `src/main/resources/images/login-sidebar-gradient.png`; its reference is `docs/ui_template/login_screen.png`. |
 | Student dashboard shell | Done | Sidebar navigation, toolbar, home/welcome content, sample reservation/status cards, and classroom illustration are in place. |
 | My Reservations panel | In progress | Panel layout, sample reservation cards, summary counts, and All/Upcoming/Past filters are implemented. Values are preview-only and are not loaded from the backend. |
 | Reserve a space | To do | Replace the placeholder with a room/equipment catalog, availability, and booking flow. |
@@ -16,6 +16,12 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 | Search | To do | Search rooms and equipment when the catalog is connected; the current toolbar only shows a not-yet-connected message. |
 | Backend data and actions | To do | Replace dashboard samples with authenticated reservation, catalog, and fault-report data and connect supported actions. |
 | UI verification | To do | Exercise navigation and common/empty/error states, keyboard access, smaller supported window sizes, and JavaFX startup in the target environment. |
+
+## Login screen update
+
+- The sidebar combines the uploaded transparent sign-in illustration with the uploaded blue-green gradient, clips them into a rounded panel, and places the SCAR wordmark beneath the artwork.
+- The form now follows the uploaded login reference's "Hello Again" / "Let's Get Started" hierarchy while retaining email/password validation, instructor selection, and authentication feedback.
+- `docs/ui_template/login_screen.png` contains the uploaded complete login design reference; the two sidebar source images are stored in `src/main/resources/images/`.
 
 ## Delivered in the student dashboard
 
@@ -37,3 +43,4 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 ## Progress updates
 
 - **2026-12-22:** Added a sample-data My Reservations panel with summary counts and All/Upcoming/Past filters. Backend persistence and reservation actions are not connected.
+- **2026-12-26:** Updated the JavaFX login screen with the uploaded gradient sidebar and illustration, refreshed sign-in content/layout, and documented the new image assets and reference.

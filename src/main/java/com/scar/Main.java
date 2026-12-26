@@ -22,11 +22,10 @@ import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.stage.Stage;
@@ -74,11 +73,18 @@ public final class Main {
 
         @Override
         public void start(Stage primaryStage) {
-            Image illustration = loadIllustration();
-            BorderPane page = createLoginPage(illustration);
+            Image illustration = loadImage(
+                    "/images/login-sidebar-illustration.png",
+                    "Login sidebar illustration"
+            );
+            Image sidebarBackground = loadImage(
+                    "/images/login-sidebar-gradient.png",
+                    "Login sidebar background"
+            );
+            BorderPane page = createLoginPage(illustration, sidebarBackground);
             Scene scene = new Scene(page, SCREEN_WIDTH, SCREEN_HEIGHT);
 
-            primaryStage.setTitle("SCAR | Log In");
+            primaryStage.setTitle("SCAR | Sign In");
             primaryStage.setScene(scene);
             primaryStage.setMinWidth(800);
             primaryStage.setMinHeight(500);
@@ -109,50 +115,68 @@ public final class Main {
             }
         }
 
-        private BorderPane createLoginPage(Image illustration) {
-            Label logo = new Label("SCAR");
-            logo.setFont(Font.font("Georgia", FontWeight.BOLD, 34));
-            logo.setTextFill(Color.web(NAVY));
-
-            Label heading = new Label("Log In");
-            heading.setFont(Font.font("Georgia", FontWeight.BOLD, 32));
-            heading.setTextFill(Color.web(CORAL));
-
-            Region spacer = new Region();
-            HBox header = new HBox(logo, spacer, heading);
-            header.setAlignment(Pos.CENTER_LEFT);
-            header.setSpacing(0);
-            HBox.setHgrow(spacer, Priority.ALWAYS);
-            header.setPadding(new Insets(0, 0, 12, 0));
-
-            ImageView imageView = new ImageView(illustration);
-            imageView.setFitWidth(350);
-            imageView.setFitHeight(350);
-            imageView.setPreserveRatio(true);
-            imageView.setSmooth(true);
-            imageView.setAccessibleText("Illustration of a person signing in");
-
-            StackPane illustrationPane = new StackPane(imageView);
-            illustrationPane.setMinWidth(300);
-            HBox.setHgrow(illustrationPane, Priority.ALWAYS);
-
+        private BorderPane createLoginPage(Image illustration, Image sidebarBackground) {
+            StackPane sidebar = createLoginSidebar(illustration, sidebarBackground);
             VBox form = createLoginForm();
-            form.setPrefWidth(470);
-            form.setMaxWidth(470);
-            HBox.setHgrow(form, Priority.ALWAYS);
+            form.setPrefWidth(440);
+            form.setMaxWidth(440);
 
-            HBox content = new HBox(28, illustrationPane, form);
+            HBox content = new HBox(40, sidebar, form);
             content.setAlignment(Pos.CENTER);
 
             BorderPane page = new BorderPane();
-            page.setTop(header);
             page.setCenter(content);
-            page.setPadding(new Insets(28, 48, 30, 62));
-            page.setStyle("-fx-background-color: #d9d9d9;");
+            page.setPadding(new Insets(16));
+            page.setStyle("-fx-background-color: #F2F4F8;");
             return page;
         }
 
+        private StackPane createLoginSidebar(Image illustration, Image background) {
+            StackPane sidebar = new StackPane();
+            sidebar.setPrefSize(350, 490);
+            sidebar.setMinSize(300, 450);
+            sidebar.setMaxWidth(390);
+
+            ImageView backgroundView = new ImageView(background);
+            backgroundView.fitWidthProperty().bind(sidebar.widthProperty());
+            backgroundView.fitHeightProperty().bind(sidebar.heightProperty());
+            backgroundView.setPreserveRatio(false);
+            backgroundView.setAccessibleText("Green and blue gradient background");
+
+            ImageView illustrationView = new ImageView(illustration);
+            illustrationView.setFitWidth(330);
+            illustrationView.setFitHeight(330);
+            illustrationView.setPreserveRatio(true);
+            illustrationView.setSmooth(true);
+            illustrationView.setAccessibleText("Student signing in illustration");
+
+            Label logo = new Label("SCAR");
+            logo.setFont(Font.font("Georgia", FontWeight.BOLD, 34));
+            logo.setTextFill(Color.WHITE);
+
+            VBox sidebarContent = new VBox(14, illustrationView, logo);
+            sidebarContent.setAlignment(Pos.CENTER);
+            sidebarContent.setPadding(new Insets(28, 8, 24, 8));
+            sidebar.getChildren().setAll(backgroundView, sidebarContent);
+
+            Rectangle roundedClip = new Rectangle();
+            roundedClip.widthProperty().bind(sidebar.widthProperty());
+            roundedClip.heightProperty().bind(sidebar.heightProperty());
+            roundedClip.setArcWidth(24);
+            roundedClip.setArcHeight(24);
+            sidebar.setClip(roundedClip);
+            return sidebar;
+        }
+
         private VBox createLoginForm() {
+            Label heading = new Label("Hello Again");
+            heading.setFont(Font.font("Arial", FontWeight.BOLD, 36));
+            heading.setTextFill(Color.web(CORAL));
+
+            Label subheading = new Label("Let's Get Started");
+            subheading.setFont(Font.font("Arial", FontWeight.BOLD, 18));
+            subheading.setTextFill(Color.web("#555555"));
+
             Label emailLabel = new Label("Email");
             TextField emailField = new TextField();
             emailField.setPromptText("name@email.com");
@@ -170,15 +194,15 @@ public final class Main {
             feedback.setStyle("-fx-text-fill: #a63e38; -fx-font-size: 12px;");
 
             CheckBox instructorCheckBox = new CheckBox("Instructor");
-            instructorCheckBox.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 14px;");
+            instructorCheckBox.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 15px;");
 
-            Button loginButton = new Button("Log In");
-            loginButton.setPrefHeight(64);
+            Button loginButton = new Button("Sign In");
+            loginButton.setPrefHeight(66);
             loginButton.setMaxWidth(Double.MAX_VALUE);
             loginButton.setStyle(
                     "-fx-background-color: " + NAVY + ";"
                             + "-fx-text-fill: white;"
-                            + "-fx-font-size: 24px;"
+                            + "-fx-font-size: 22px;"
                             + "-fx-font-weight: bold;"
                             + "-fx-background-radius: 12px;"
                             + "-fx-cursor: hand;"
@@ -198,20 +222,15 @@ public final class Main {
             });
 
             VBox form = new VBox(10,
-                    emailLabel, emailField,
+                    heading, subheading, emailLabel, emailField,
                     passwordLabel, passwordField,
                     instructorCheckBox, feedback, loginButton
             );
             form.setAlignment(Pos.CENTER_LEFT);
             form.setFillWidth(true);
-            form.setPadding(new Insets(28));
-            form.setStyle(
-                    "-fx-background-color: white;"
-                            + "-fx-background-radius: 22px;"
-                            + "-fx-effect: dropshadow(gaussian, rgba(41,55,72,0.12), 18, 0, 0, 5);"
-            );
-            emailLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 16px;");
-            passwordLabel.setStyle("-fx-text-fill: " + NAVY + "; -fx-font-size: 16px;");
+            emailLabel.setStyle("-fx-text-fill: #555555; -fx-font-size: 15px;");
+            passwordLabel.setStyle("-fx-text-fill: #555555; -fx-font-size: 15px;");
+            VBox.setMargin(subheading, new Insets(20, 0, 10, 0));
             emailField.setMaxWidth(Double.MAX_VALUE);
             passwordField.setMaxWidth(Double.MAX_VALUE);
             VBox.setMargin(passwordLabel, new Insets(5, 0, 0, 0));
@@ -261,27 +280,31 @@ public final class Main {
         }
 
         private void styleInput(TextField field) {
-            field.setPrefHeight(58);
+            field.setPrefHeight(64);
             field.setStyle(
-                    "-fx-background-color: #F5F7F9;"
+                    "-fx-background-color: white;"
                             + "-fx-background-radius: 12px;"
-                            + "-fx-border-color: #E3E8ED;"
-                            + "-fx-border-radius: 12px;"
-                            + "-fx-prompt-text-fill: #9aa2aa;"
-                            + "-fx-font-size: 16px;"
+                            + "-fx-border-color: transparent;"
+                            + "-fx-prompt-text-fill: #a7abb2;"
+                            + "-fx-font-size: 17px;"
                             + "-fx-padding: 0 16px;"
             );
         }
 
-        private Image loadIllustration() {
-            try (InputStream stream = Main.class.getResourceAsStream("/images/sign-in-pana.png")) {
+        private Image loadImage(String resourcePath, String description) {
+            try (InputStream stream = Main.class.getResourceAsStream(resourcePath)) {
                 if (stream == null) {
                     throw new IllegalStateException(
-                            "Missing login illustration: images/sign-in-pana.png");
+                            "Missing " + description.toLowerCase() + ": " + resourcePath);
                 }
-                return new Image(stream);
+                Image image = new Image(stream);
+                if (image.isError()) {
+                    throw new IllegalStateException(
+                            "Could not load " + description.toLowerCase(), image.getException());
+                }
+                return image;
             } catch (IOException exception) {
-                throw new IllegalStateException("Could not load login illustration", exception);
+                throw new IllegalStateException("Could not load " + description.toLowerCase(), exception);
             }
         }
 
