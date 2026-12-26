@@ -25,7 +25,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
@@ -65,6 +64,7 @@ public final class Main {
         private ConfigurableApplicationContext applicationContext;
         private AuthService authService;
         private UserSession userSession;
+        private Font uiBoldFont;
 
         @Override
         public void init() {
@@ -79,7 +79,7 @@ public final class Main {
         @Override
         public void start(Stage primaryStage) {
             loadFont("/fonts/GlacialIndifference-Regular.otf");
-            loadFont("/fonts/GlacialIndifference-Bold.otf");
+            uiBoldFont = loadFont("/fonts/GlacialIndifference-Bold.otf");
             loadFont("/fonts/BodoniModa-Regular.ttf");
             Image illustration = loadImage(
                     "/images/login-sidebar-illustration.png",
@@ -132,13 +132,17 @@ public final class Main {
             formColumn.setAlignment(Pos.CENTER);
             formColumn.setMinWidth(0);
             HBox.setHgrow(formColumn, Priority.ALWAYS);
+            sidebar.setMinWidth(0);
+            sidebar.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(sidebar, Priority.ALWAYS);
 
-            HBox content = new HBox(40, sidebar, formColumn);
+            HBox content = new HBox(sidebar, formColumn);
             content.setAlignment(Pos.CENTER_LEFT);
+            sidebar.prefWidthProperty().bind(content.widthProperty().divide(2));
+            formColumn.prefWidthProperty().bind(content.widthProperty().divide(2));
 
             BorderPane page = new BorderPane();
             page.setCenter(content);
-            page.setPadding(new Insets(4));
             page.setStyle("-fx-background-color: #F2F4F8;");
             return page;
         }
@@ -176,13 +180,6 @@ public final class Main {
             sidebarContent.setAlignment(Pos.CENTER);
             sidebarContent.setPadding(new Insets(28, 8, 24, 8));
             sidebar.getChildren().setAll(backgroundView, sidebarContent);
-
-            Rectangle roundedClip = new Rectangle();
-            roundedClip.widthProperty().bind(sidebar.widthProperty());
-            roundedClip.heightProperty().bind(sidebar.heightProperty());
-            roundedClip.setArcWidth(24);
-            roundedClip.setArcHeight(24);
-            sidebar.setClip(roundedClip);
             return sidebar;
         }
 
@@ -195,11 +192,11 @@ public final class Main {
 
         private VBox createLoginForm() {
             Label heading = new Label("Hello Again");
-            heading.setFont(Font.font(UI_FONT, FontWeight.BOLD, 36));
+            heading.setFont(Font.font(uiBoldFont.getName(), 36));
             heading.setTextFill(Color.web(CORAL));
 
             Label subheading = new Label("Let's Get Started");
-            subheading.setFont(Font.font(UI_FONT, FontWeight.BOLD, 18));
+            subheading.setFont(Font.font(uiBoldFont.getName(), 18));
             subheading.setTextFill(Color.web("#555555"));
 
             TextField emailField = new TextField();
@@ -232,7 +229,7 @@ public final class Main {
             Button loginButton = new Button("Sign In");
             loginButton.setPrefHeight(66);
             loginButton.setMaxWidth(Double.MAX_VALUE);
-            loginButton.setFont(Font.font(UI_FONT, FontWeight.BOLD, 22));
+            loginButton.setFont(Font.font(uiBoldFont.getName(), 22));
             loginButton.setStyle(
                     "-fx-background-color: " + NAVY + ";"
                             + "-fx-text-fill: white;"
@@ -322,14 +319,16 @@ public final class Main {
             feedback.setTextFill(Color.web(color));
         }
 
-        private void loadFont(String resourcePath) {
+        private Font loadFont(String resourcePath) {
             try (InputStream stream = Main.class.getResourceAsStream(resourcePath)) {
                 if (stream == null) {
                     throw new IllegalStateException("Missing login font: " + resourcePath);
                 }
-                if (Font.loadFont(stream, 16) == null) {
+                Font font = Font.loadFont(stream, 16);
+                if (font == null) {
                     throw new IllegalStateException("Could not load login font: " + resourcePath);
                 }
+                return font;
             } catch (IOException exception) {
                 throw new IllegalStateException("Could not load login font: " + resourcePath, exception);
             }
