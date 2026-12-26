@@ -1,94 +1,41 @@
-Copyright 2019 The Glacial Indifference Project Authors (https://github.com/marcologous/glacial-indifference)
-
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is available with a FAQ at: https://scripts.sil.org/OFL
+This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL
 
----
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
 
-SIL Open Font License v1.1
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide development of collaborative font projects, to support the font creation efforts of academic and linguistic communities, and to provide a free and open framework in which fonts may be shared and improved in partnership with others.
 
-Preamble
---------
+The OFL allows the licensed fonts to be used, studied, modified and redistributed freely as long as they are not sold by themselves. The fonts, including any derivative works, can be bundled, embedded, redistributed and/or sold with any software provided that any reserved names are not used by derivative works. The fonts and derivatives, however, cannot be released under any other type of license. The requirement for fonts to remain under this license does not apply to any document created using the fonts or their derivatives.
 
-The goal of the Open Font License (OFL) is to encourage worldwide
-collaboration on font development projects, to support the creation,
-development and distribution of font software, and to provide a free and
-open framework in which fonts may be shared and improved in partnership
-with others.
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright Holder(s) under this license and clearly marked as such. This may include source files, build scripts and documentation.
 
-The OFL allows the licensed fonts to be used, studied, modified and
-redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded,
-redistributed and/or sold with any software provided that any derivative
-works mention "Based on" or "Uses" the fonts, that any modified files
-carry prominent notices stating that you changed the files, and that you
-do not charge anything for the fonts themselves.
+"Reserved Font Name" refers to any names specified as such after the copyright statement(s).
 
-Definitions
------------
+"Original Version" refers to the collection of Font Software components as distributed by the Copyright Holder(s).
 
-"Font Software" refers to any and all of the following:
+"Modified Version" refers to any derivative made by adding to, deleting, or substituting -- in part or in whole -- any of the components of the Original Version, by changing formats or by porting the Font Software to a new environment.
 
-- font files
-- data files
-- source code
-- build scripts
-- documentation
+"Author" refers to any designer, engineer, programmer, technical writer or other person who contributed to the Font Software.
 
-"Contributor" refers to the person or entity who adds or submits
-material to the Font Software.
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining a copy of the Font Software, to use, study, copy, merge, embed, modify, redistribute, and sell modified and unmodified copies of the Font Software, subject to the following conditions:
 
-"Original Author" refers to the original designer(s) of the font(s).
+1) Neither the Font Software nor any of its individual components, in Original or Modified Versions, may be sold by itself.
 
-"Copyright Holder" refers to the person(s) or entity(ies) who hold(s)
-the copyright of the Font Software.
+2) Original or Modified Versions of the Font Software may be bundled, redistributed and/or sold with any software, provided that each copy contains the above copyright notice and this license. These can be included either as stand-alone text files, human-readable headers or in the appropriate machine-readable metadata fields within text or binary files as long as those fields can be easily viewed by the user.
 
-License Terms
--------------
+3) No Modified Version of the Font Software may use the Reserved Font Name(s) unless explicit written permission is granted by the corresponding Copyright Holder. This restriction only applies to the primary font name as presented to the users.
 
-1) You may use this Font Software for any lawful purpose, including
-commercial and non-commercial use, without paying license fees. You may
-use, embed, bundle, redistribute and/or sell modified or unmodified
-copies of the Font Software, provided that you do not sell the Font
-Software by itself.
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font Software shall not be used to promote, endorse or advertise any Modified Version, except to acknowledge the contribution(s) of the Copyright Holder(s) and the Author(s) or with their explicit written permission.
 
-2) You may give away, sell or distribute modified or unmodified copies
-of the Font Software as long as you include this license file, and do
-not charge anything for the Font Software itself. You may also bundle
-the Font Software with other software and sell that other software.
+5) The Font Software, modified or unmodified, in part or in whole, must be distributed entirely under this license, and must not be distributed under any other license. The requirement for fonts to remain under this license does not apply to any document created using the Font Software.
 
-3) You may modify the Font Software and distribute the derivative work
-under the terms of Section 1 above, provided that you meet all of the
-following conditions:
+TERMINATION
+This license becomes null and void if any of the above conditions are not met.
 
-   a) The derivative work must carry prominent notices stating that you
-   changed the Font Software, and give a relevant date.
-
-   b) You must make the derivative work available to everyone under the
-   terms of this license.
-
-   c) You must not charge anything for the derivative work itself.
-
-   d) The derivative work must carry prominent notices stating that it
-   is a derivative, not the original, and must mention the name of the
-   Original Author and/or Copyright Holder in a prominent place.
-
-4) THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
-OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
-COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
-OF OR IN CONNECTION WITH THE FONT SOFTWARE OR THE USE OR OTHER DEALINGS
-IN THE FONT SOFTWARE.
-
-5) You may not use the name of the Copyright Holder or the Original
-Author to endorse or promote products derived from the Font Software
-without prior written permission. You may use the name for attribution
-purposes as part of the credit line for your product, but you may not
-claim that the Font Software itself endorses your product.
-
-6) In addition to the permissions granted in Section 1, you may embed
-the Font Software in electronic documents and distribute the document
-containing the Font Software as long as the document itself is not sold
-and you do not distribute the Font Software by itself.
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
