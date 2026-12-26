@@ -30,6 +30,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 ## Delivered in the student dashboard
 
 - The home screen is implemented; other navigation items were initially placeholder previews.
+- The home classroom illustration has been refreshed from the supplied image. `docs/ui_template/student_dashboard.png` records the new dashboard design reference.
 - The My Reservations panel now shows upcoming, completed, and cancelled sample reservations, including resource, location, date/time, and status.
 - All, Upcoming, and Past filters update the visible list. Summary counts are derived from the same sample records.
 - Sample content is explicitly labeled so it is not mistaken for persisted user data. The panel does not claim to create, cancel, or modify actual reservations.
@@ -52,3 +53,4 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - **2026-12-27:** Split the login window into equal left/right columns and applied the explicit bold font face to "Hello Again."
 - **2026-12-27:** Center-aligned the right-side form content and inset the full-bleed sidebar artwork within a subtly rounded panel.
 - **2026-12-27:** Matched the login page background to the dashboard's `#F3F5F9` main-section color.
+- **2026-12-27:** Replaced the home classroom illustration and refreshed the student-dashboard design reference.
