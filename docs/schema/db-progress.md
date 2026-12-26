@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Roadmap:** 21/21 planned schema/configuration items implemented. Items 1-15 are pushed; V6 audit persistence and configuration items 17-21 are in the current backend batch.
+- **Roadmap:** All 21 listed schema/configuration items are implemented and pushed; the latest implementation batch includes `e2f3bdc`. The five earlier pending SQL tracker items are reconciled below.
 - **Estimated completion:** schema ~95%, configuration ~90%, combined ~93%. Scope-based estimates, not measured metrics; legacy database backup-copy verification remains.
-- **Verification:** Full Maven test suite passes: 52 tests, 0 failures/errors.
+- **Verification:** Full Maven test suite passes: 52 tests, 0 failures/errors, using the available Java 21 runtime with Java 17 compilation. Java 27 is beyond the current Byte Buddy version's supported class-file level and fails Mockito setup in `ReservationServiceTest`.
 
 ## Roadmap
 
@@ -30,7 +30,21 @@
 20. Disable implicit SQL initialization; make demo data opt-in if needed — implemented; no seed data is enabled.
 21. Document setup, migration, backup/restore, and recovery — documented in `database-design.md`.
 
-Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1-4 (`c2d8804`, `578eead`, `ed37f52`, `77302a5`) are pushed. Commit 2 followed commit 1 by 20m37s; commit 3 followed commit 2 by 39m49s, exceeding the requested 15m interval; commit 4 followed commit 3 by 10m43s. The unrelated `4699afa` UI commit was preserved between commits 2 and 3. The final progress-report commit is scheduled 10 minutes after commit 4.
+## Earlier SQL todo reconciliation
+
+These five tracker entries were still marked pending, but their implementation and tests are already on `origin/main`:
+
+| Tracker item | Verified outcome | Existing commit |
+| --- | --- | --- |
+| `db-16-local-profile` | File-backed H2 local profile; console disabled by default | `a460096` |
+| `db-17-test-profile` | Isolated in-memory H2 test profile with Flyway | `a460096` |
+| `db-18-env-settings` | `SCAR_DB_FILE`, `SCAR_DB_USERNAME`, and `SCAR_DB_PASSWORD` supported | `a460096` |
+| `db-19-demo-data` | SQL initialization disabled; no default/demo seed data is loaded | `a460096` |
+| `db-20-operations-docs` | Migration, profile, backup, and restore guidance documented | `e2f3bdc` |
+
+The additional reservation event schema is V6 in `456bd3d`; the earlier laboratory instructor assignment is V5 in `efd275a`.
+
+Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1-5 (`c2d8804`, `578eead`, `ed37f52`, `77302a5`, `6261456`) are pushed. Commit 2 followed commit 1 by 20m37s; commit 3 followed commit 2 by 39m49s, exceeding the requested 15m interval; commits 4 and 5 followed by 10m43s and 10m21s. The unrelated `4699afa` UI commit was preserved between commits 2 and 3.
 
 ## Current schema and configuration
 
@@ -52,7 +66,7 @@ Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1
 2. Completed and pushed 20 minutes after commit 1: `578eead`, repository and persistence coverage.
 3. Completed and pushed at 17:57:23, 39m49s after commit 2 (the requested 15m interval was exceeded): `ed37f52`, schema-contract and Flyway-backed mapping tests.
 4. Completed and pushed at 18:08:06, 10m43s after commit 3: `77302a5`, application-startup verification of V4 and the fault-report repository.
-5. Completed and pushed after the requested 10-minute wait: final 15/20 status, remaining work, test result, and commit timing.
+5. Completed and pushed after the requested 10-minute wait: `6261456`, final 15/20 status, remaining work, test result, and commit timing.
 
 Use `Gech1010 <gechtujuba2@gmail.com>` for each commit. GitHub push authentication currently uses the cached `Nati874` account. Update this report after each wave; do not stage unrelated worktree files.
 
