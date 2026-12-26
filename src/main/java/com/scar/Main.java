@@ -25,6 +25,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
@@ -138,6 +139,7 @@ public final class Main {
 
             HBox content = new HBox(sidebar, formColumn);
             content.setAlignment(Pos.CENTER_LEFT);
+            content.setPadding(new Insets(8));
             sidebar.prefWidthProperty().bind(content.widthProperty().divide(2));
             formColumn.prefWidthProperty().bind(content.widthProperty().divide(2));
 
@@ -180,6 +182,12 @@ public final class Main {
             sidebarContent.setAlignment(Pos.CENTER);
             sidebarContent.setPadding(new Insets(28, 8, 24, 8));
             sidebar.getChildren().setAll(backgroundView, sidebarContent);
+            Rectangle clip = new Rectangle();
+            clip.widthProperty().bind(sidebar.widthProperty());
+            clip.heightProperty().bind(sidebar.heightProperty());
+            clip.setArcWidth(16);
+            clip.setArcHeight(16);
+            sidebar.setClip(clip);
             return sidebar;
         }
 
@@ -194,10 +202,14 @@ public final class Main {
             Label heading = new Label("Hello Again");
             heading.setFont(Font.font(uiBoldFont.getName(), 36));
             heading.setTextFill(Color.web(CORAL));
+            heading.setMaxWidth(Double.MAX_VALUE);
+            heading.setAlignment(Pos.CENTER);
 
             Label subheading = new Label("Let's Get Started");
             subheading.setFont(Font.font(uiBoldFont.getName(), 18));
             subheading.setTextFill(Color.web("#555555"));
+            subheading.setMaxWidth(Double.MAX_VALUE);
+            subheading.setAlignment(Pos.CENTER);
 
             TextField emailField = new TextField();
             emailField.setPromptText("Email");
@@ -224,7 +236,8 @@ public final class Main {
                     "#555555"
             ));
             HBox resetRow = new HBox(resetPassword);
-            resetRow.setAlignment(Pos.CENTER_RIGHT);
+            resetRow.setAlignment(Pos.CENTER);
+            feedback.setTextAlignment(TextAlignment.CENTER);
 
             Button loginButton = new Button("Sign In");
             loginButton.setPrefHeight(66);
@@ -254,7 +267,7 @@ public final class Main {
                     heading, subheading, emailField, passwordField,
                     resetRow, feedback, loginButton
             );
-            form.setAlignment(Pos.CENTER_LEFT);
+            form.setAlignment(Pos.CENTER);
             form.setFillWidth(true);
             VBox.setMargin(subheading, new Insets(20, 0, 16, 0));
             emailField.setMaxWidth(Double.MAX_VALUE);
