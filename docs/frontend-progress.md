@@ -24,6 +24,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - The SCAR wordmark uses the requested four-color sequence. Bodoni FLF is not bundled because its available license is personal-use only; the bundled Bodoni Moda face is an OFL-licensed Bodoni-style substitute.
 - The login window is divided into equal-width columns, with the form centered in the right column and "Hello Again" set in the bundled Glacial Indifference Bold face.
 - Right-side form content is center-aligned. The left panel has a small outer margin and rounded corners.
+- The login page background uses the dashboard's specified `#F3F5F9` main-section color.
 - `docs/ui_template/login_screen.png` contains the uploaded complete login design reference; the two sidebar source images are stored in `src/main/resources/images/`.
 
 ## Delivered in the student dashboard
@@ -50,3 +51,4 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - **2026-12-26:** Centered the right-side login controls, moved field names into placeholders, replaced Instructor with Reset Password, and applied Glacial Indifference. Minimized the sidebar margin and applied the four requested wordmark colors; used the OFL-licensed Bodoni Moda font as a redistributable Bodoni-style substitute.
 - **2026-12-27:** Split the login window into equal left/right columns and applied the explicit bold font face to "Hello Again."
 - **2026-12-27:** Center-aligned the right-side form content and inset the full-bleed sidebar artwork within a subtly rounded panel.
+- **2026-12-27:** Matched the login page background to the dashboard's `#F3F5F9` main-section color.

@@ -145,7 +145,7 @@ public final class Main {
 
             BorderPane page = new BorderPane();
             page.setCenter(content);
-            page.setStyle("-fx-background-color: #F2F4F8;");
+            page.setStyle("-fx-background-color: #F3F5F9;");
             return page;
         }
 
