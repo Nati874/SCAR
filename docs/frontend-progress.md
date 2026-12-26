@@ -20,7 +20,8 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 ## Login screen update
 
 - The sidebar combines the uploaded transparent sign-in illustration with the uploaded blue-green gradient, clips them into a rounded panel, and places the SCAR wordmark beneath the artwork.
-- The form now follows the uploaded login reference's "Hello Again" / "Let's Get Started" hierarchy while retaining email/password validation, instructor selection, and authentication feedback.
+- The form uses Glacial Indifference and follows the uploaded reference's "Hello Again" / "Let's Get Started" hierarchy, with placeholder-only field labels and a Reset Password link. Email/password validation and authentication feedback remain; password reset currently reports that it is unavailable.
+- The SCAR wordmark uses the requested four-color sequence. Bodoni FLF is not bundled because its available license is personal-use only; the bundled Bodoni Moda face is an OFL-licensed Bodoni-style substitute.
 - `docs/ui_template/login_screen.png` contains the uploaded complete login design reference; the two sidebar source images are stored in `src/main/resources/images/`.
 
 ## Delivered in the student dashboard
@@ -44,3 +45,4 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 
 - **2026-12-22:** Added a sample-data My Reservations panel with summary counts and All/Upcoming/Past filters. Backend persistence and reservation actions are not connected.
 - **2026-12-26:** Updated the JavaFX login screen with the uploaded gradient sidebar and illustration, refreshed sign-in content/layout, and documented the new image assets and reference.
+- **2026-12-26:** Centered the right-side login controls, moved field names into placeholders, replaced Instructor with Reset Password, and applied Glacial Indifference. Minimized the sidebar margin and applied the four requested wordmark colors; used the OFL-licensed Bodoni Moda font as a redistributable Bodoni-style substitute.

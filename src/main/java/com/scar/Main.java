@@ -28,6 +28,9 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextAlignment;
+import javafx.scene.text.TextFlow;
 import javafx.stage.Stage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -56,6 +59,7 @@ public final class Main {
         private static final String NAVY = "#293748";
         private static final String CORAL = "#FF766B";
         private static final String UI_FONT = "Glacial Indifference";
+        private static final String WORDMARK_FONT = "Bodoni Moda";
         private static final Logger LOGGER = LoggerFactory.getLogger(LoginScreen.class);
 
         private ConfigurableApplicationContext applicationContext;
@@ -74,9 +78,9 @@ public final class Main {
 
         @Override
         public void start(Stage primaryStage) {
-            loadFont("/fonts/GlacialIndifference-Regular.ttf");
-            loadFont("/fonts/GlacialIndifference-SemiBold.ttf");
-            loadFont("/fonts/GlacialIndifference-Bold.ttf");
+            loadFont("/fonts/GlacialIndifference-Regular.otf");
+            loadFont("/fonts/GlacialIndifference-Bold.otf");
+            loadFont("/fonts/BodoniModa-Regular.ttf");
             Image illustration = loadImage(
                     "/images/login-sidebar-illustration.png",
                     "Login sidebar illustration"
@@ -134,14 +138,14 @@ public final class Main {
 
             BorderPane page = new BorderPane();
             page.setCenter(content);
-            page.setPadding(new Insets(16));
+            page.setPadding(new Insets(4));
             page.setStyle("-fx-background-color: #F2F4F8;");
             return page;
         }
 
         private StackPane createLoginSidebar(Image illustration, Image background) {
             StackPane sidebar = new StackPane();
-            sidebar.setPrefSize(350, 490);
+            sidebar.setPrefSize(350, 520);
             sidebar.setMinSize(300, 450);
             sidebar.setMaxWidth(390);
 
@@ -158,9 +162,15 @@ public final class Main {
             illustrationView.setSmooth(true);
             illustrationView.setAccessibleText("Student signing in illustration");
 
-            Label logo = new Label("SCAR");
-            logo.setFont(Font.font("Georgia", FontWeight.BOLD, 34));
-            logo.setTextFill(Color.WHITE);
+            TextFlow logo = new TextFlow(
+                    brandLetter("S", "#C3E35A"),
+                    brandLetter("C", "#80BF61"),
+                    brandLetter("A", "#28876D"),
+                    brandLetter("R", "#146577")
+            );
+            logo.setTextAlignment(TextAlignment.CENTER);
+            logo.setAccessibleText("SCAR");
+            logo.setAccessibleHelp("SCAR wordmark");
 
             VBox sidebarContent = new VBox(14, illustrationView, logo);
             sidebarContent.setAlignment(Pos.CENTER);
@@ -174,6 +184,13 @@ public final class Main {
             roundedClip.setArcHeight(24);
             sidebar.setClip(roundedClip);
             return sidebar;
+        }
+
+        private Text brandLetter(String letter, String color) {
+            Text text = new Text(letter);
+            text.setFont(Font.font(WORDMARK_FONT, 40));
+            text.setFill(Color.web(color));
+            return text;
         }
 
         private VBox createLoginForm() {
@@ -215,7 +232,7 @@ public final class Main {
             Button loginButton = new Button("Sign In");
             loginButton.setPrefHeight(66);
             loginButton.setMaxWidth(Double.MAX_VALUE);
-            loginButton.setFont(Font.font(UI_FONT, FontWeight.SEMI_BOLD, 22));
+            loginButton.setFont(Font.font(UI_FONT, FontWeight.BOLD, 22));
             loginButton.setStyle(
                     "-fx-background-color: " + NAVY + ";"
                             + "-fx-text-fill: white;"
