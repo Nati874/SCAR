@@ -61,7 +61,11 @@ public class StudentDashboard extends BorderPane {
         setStyle("-fx-background-color: " + NAVY + ";");
         setLeft(createSidebar());
         setCenter(content);
-        content.setStyle("-fx-background-color: " + BACKGROUND + ";");
+        BorderPane.setMargin(content, new Insets(12));
+        content.setStyle(
+                "-fx-background-color: " + BACKGROUND + ";"
+                        + "-fx-background-radius: 30;"
+        );
         content.setTop(createToolbar());
         pageScroll.setFitToWidth(true);
         pageScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
