@@ -156,7 +156,7 @@ public final class InstructorDashboard extends BorderPane {
         return Font.font(base.getName(), size);
     }
 
-    private Font loadFont(String resourcePath, double size) {
+    static Font loadFont(String resourcePath, double size) {
         try (InputStream stream = InstructorDashboard.class.getResourceAsStream(resourcePath)) {
             if (stream == null) {
                 throw new IllegalStateException("Missing dashboard font: " + resourcePath);

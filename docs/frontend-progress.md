@@ -4,21 +4,23 @@
 
 SCAR's current front end is a JavaFX desktop application. The dashboard look and feel is guided by `docs/ui_template/student_dashboard.png`; the login reference is `docs/ui_template/login_screen.png`. These images are design references, not a separate web front end.
 
-- **Student dashboard:** The planned sections are connected. Instructor and administrator workflows remain separate work.
+- **Student dashboard:** The planned student sections are connected. Remaining verification is listed in the roadmap.
+- **Verification:** Java 21 build passed 61 tests with the instructor JavaFX test enabled. Instructor sign-in and password changes passed a separate JavaFX integration test. Keyboard accessibility and cross-size checks remain manual.
 
 | Area | Status | Notes |
 | --- | --- | --- |
 | Login screen | Done | JavaFX form calls the existing authentication service. The refreshed design uses `src/main/resources/images/login-sidebar-illustration.png` and `src/main/resources/images/login-sidebar-gradient.png`; its reference is `docs/ui_template/login_screen.png`. |
 | Authenticated landing and sign out | Done | Successful login shows the persisted account role and backend-resolved permissions; Sign Out clears `UserSession` and returns to login. |
 | Instructor dashboard home | Done | Instructor sign-in opens the Glacial Indifference dashboard matching `Instructor.pdf`. It features an animated expandable/collapsible sidebar (`Home`, `Report Fault`, `Issue History`, `Reservation`, `My reserve`, `My room`, `Sign out`), `#2A3748` frame, `#F3F5F9` rounded main surface, hero section with `Go to Room`, and three `#FF7A7A` action cards (`Check Equipments`, `Schedule`, `Report`) using the supplied illustrations. |
+| Instructor workflows | Connected | Assigned labs, searchable inventory, scheduling, personal reservation actions, reporting, issue tracking and verified password changes. |
 | Student dashboard shell | Done | Authenticated home summaries, illustrated section headers, toolbar search and profile shortcuts. |
 | My Reservations panel | Connected | Status filters and dated cards include cancel, reschedule, check-in and check-out actions for eligible bookings. |
 | Reserve a space | Connected | Time-specific availability, type filters, confirmation and persisted room and equipment bookings. |
-| Report a fault | Done for students | Loads persisted room/equipment choices, submits through `FaultReportService`, and displays the student's report history; the standalone preview remains session-only. |
+| Report a fault | Connected for students and instructors | Loads persisted room/equipment choices, submits through `FaultReportService`, and displays each user's report history. Instructor preview is read-only. |
 | Student profile | Connected | Verified name and email updates, password changes and session refresh. |
 | Sign out | Done for authenticated flow | Clears `UserSession` and returns to login; the separate dashboard preview still has its own close-only confirmation. |
-| Search | Connected for students | Press Enter to open Reserve. Filter the available catalog by name, type or location as you type. |
-| Backend data and actions | In progress | Student reservation, facility-availability, and fault-report flows are connected; instructor/admin workflow screens and remaining account data are not. |
+| Search | Connected | Instructors press Enter to search the facility catalog. Students press Enter to open Reserve and filter availability by name, type or location. |
+| Backend data and actions | In progress | Student and instructor workflows are connected. Administrator screens remain. |
 | UI verification | In progress | Student preview layouts checked at 900 × 680. Full keyboard and display scaling checks remain. |
 
 ## Login screen update
@@ -58,6 +60,12 @@ For design review, launch `StudentDashboardApp` with `--section=home`, `--sectio
 - Report Fault submits room or equipment issues. Issue History filters the instructor's reports by maintenance status. Administration and utilization reports remain admin-only.
 - `InstructorDashboardApp` supports `--name`, `--section`, `--collapsed`, and `--screenshot` preview flags for visual verification.
 
+### Instructor section design
+
+- The home layout stays unchanged. The other six pages use the bundled Glacial Indifference regular and bold faces, navy actions, coral focus indicators, soft coral or blue illustrated headers and white cards on the dashboard surface. Shared styles live in `src/main/resources/instructor-pages.css`.
+- Reservation uses the supplied `images/Lesson-rafiki.png` with a single row for date and times. My reserve uses the time-management illustration. My room, Report Fault, Issue History and Settings reuse the lab, maintenance, study and secure-data illustrations.
+- The list pages pair filters with headings and show status in labeled badges. Empty lists explain how to find or add records. Settings keeps field labels visible during entry and places the two new-password fields side by side.
+
 ### Instructor verification
 
 Run `mvn "-Dtest=InstructorLoginIT" test` separately on a graphical desktop. It uses a hidden JavaFX stage with the real login form, Spring services and an isolated H2 instructor account. It checks invalid credentials, instructor routing, password validation, current-password verification, successful change, sign-out, cleared session and fields, old password rejection and sign-in with the new password.
@@ -68,9 +76,9 @@ The available design references were the existing instructor home, the layout no
 
 ## Front-end roadmap
 
-1. Complete instructor and administrator workflows.
-2. Verify keyboard navigation and display scaling.
-3. Check full login and simultaneous bookings with separate accounts.
+1. Connect administrator reservation, facility, history, analytics and fault-report screens.
+2. Check keyboard navigation, focus visibility and scaling at different desktop resolutions.
+3. Exercise the remaining roles from login to logout and test simultaneous bookings with separate accounts.
 
 ## Progress updates
 
@@ -92,12 +100,13 @@ The available design references were the existing instructor home, the layout no
 - **2026-12-27:** Connected authenticated students to persisted reservation history, time-slot availability and bookings, facility choices, and fault-report submission/history. Updated status estimates and verified all Java sources compile and all 57 tests pass on Java 21; interactive JavaFX verification remains.
 - **2026-12-27:** Added illustrated student section headers using the existing campus artwork, with distinct preview labels for standalone launches. Preview individual screens with `--section=reserve`, `reservations`, `report_fault`, `profile` or `log_out` on StudentDashboardApp. Kept the home layout intact.
 - **2026-12-27:** Connected search to time-specific availability, added same-day future slots, booking confirmation, dated reservation cards, status filters and persisted reschedule, cancel, check-in and check-out actions. Home and reservation queries now run on background tasks.
+- **2026-12-27:** Passed the signed-in instructor to the dashboard. Added a read-only catalog projection to resolve lab assignments and equipment locations inside a transaction. Connected My room, facility filters, toolbar search and Settings with password confirmation, background loading, validation and error feedback. Preview uses labeled sample data with saving disabled. Compiled in an isolated Java 21 build against committed student sources while concurrent student edits were in progress.
 - **2026-12-27:** Compiled the booking changes and inspected Reserve and My Reservations at 900 × 680 in the standalone JavaFX preview. Shortened the type filter and adjusted field widths to keep the selected option visible.
+- **2026-12-27:** Connected instructor Report Fault to persisted room and equipment choices. Added required selection and 1 to 2000 character validation, saved report ID feedback, and Issue History with personal report details, dates and status filters. Added read-only sample history. Compiled with Java 21 and checked the JavaFX fault form screenshot at 1152 x 606.
+- **2026-12-27:** Replaced the last instructor placeholders with scheduling and personal booking cards. Added strict 24-hour time validation, automatic invalidation of stale choices, availability lookup with location details, persisted reservations, status filters and lifecycle actions. Fixed search result punctuation and feedback visibility. Verified compilation and the JavaFX booking screen at 1152 x 606.
+- **2026-12-27:** Added InstructorPagesTest for lab assignment isolation and equipment locations, plus an opt-in JavaFX test for availability, booking, rescheduling, check-in, check-out, confirmed cancellation, missing fault details, submission and history. Ran the complete Maven suite on Java 21 with JavaFX enabled. All 61 tests passed with zero skips. Full login-to-dashboard interaction and password changes were not exercised through the UI.
 - **2026-12-27:** Finished profile and password changes, fault history, and sign-out. Added password-verified edits to the signed-in student account, background service calls and validation feedback. Inspected all six preview screens at 900 × 680 and corrected classroom illustration scaling.
 - **2026-12-27:** Ran the student JavaFX integration test with the regular suite on Java 21. Of 62 tests, 61 passed, none failed and the opt-in instructor UI test was skipped. StudentDashboardIT verified search, room booking, rescheduling, check-in, check-out, cancellation, fault submission, email and password changes, and sign-out against isolated H2 data.
 - **2026-12-27:** Added the original PNGs to `src/main/resources/images`. Reserve uses `Laboratory-rafiki.png`, My Reservations uses `Studying-rafiki.png` and Profile uses `Studying-bro.png`. JavaFX loads the header images at twice their display width and preserves their proportions. Confirmed all three layouts at 900 × 680 and reran `StudentDashboardIT` successfully on Java 21. Home keeps its classroom illustration.
-- **2026-12-27:** Passed the signed-in instructor to the dashboard. Added a read-only catalog projection to resolve lab assignments and equipment locations inside a transaction. Connected My room, facility filters, toolbar search and Settings with password confirmation, background loading, validation and error feedback. Preview uses labeled sample data with saving disabled. Compiled in an isolated Java 21 build against committed student sources while concurrent student edits were in progress.
-- **2026-12-27:** Connected instructor Report Fault to persisted room and equipment choices. Added required selection and 1?2000 character validation, saved report ID feedback, and Issue History with personal report details, dates and status filters. Added read-only sample history. Compiled with Java 21 and checked the JavaFX fault form screenshot at 1152 ? 606.
-- **2026-12-27:** Replaced the last instructor placeholders with scheduling and personal booking cards. Added strict 24-hour time validation, automatic invalidation of stale choices, availability lookup with location details, persisted reservations, status filters and lifecycle actions. Fixed search result punctuation and feedback visibility. Verified compilation and the JavaFX booking screen at 1152 x 606.
-- **2026-12-27:** Added InstructorPagesTest for lab assignment isolation and equipment locations, plus an opt-in JavaFX test for availability, booking, rescheduling, check-in, check-out, confirmed cancellation, missing fault details, submission and history. Ran the complete Maven suite on Java 21 with JavaFX enabled. All 61 tests passed with zero skips. Full login-to-dashboard interaction and password changes were not exercised through the UI.
 - **2026-12-27:** Separated login window setup from launch parameters so tests can supply a test context. Enabled Enter to submit login and password confirmation. Settings now validates length, matching confirmation and a different new password before clearing the fields. Added explicit success guidance. InstructorLoginIT passed the full login, password change and re-login sequence on Java 21.
+- **2026-12-27:** Restyled all six instructor sections with illustrated headers, Glacial Indifference, rounded controls, focus and hover states, status badges, empty-state guidance and updated form layouts. Added the supplied Lesson-rafiki artwork and reused the home font loader after a URL-based load failed on Windows. Inspected all six previews at 1152 x 606. Re-ran the 61-test Maven suite and separate InstructorLoginIT after styling. Both passed without skips.

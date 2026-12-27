@@ -1,0 +1,78 @@
+.instructor-page {
+    -fx-font-family: "Glacial Indifference";
+    -fx-font-size: 15px;
+    -fx-text-background-color: #2A3748;
+    -fx-accent: #2A3748;
+    -fx-focus-color: #FF7A7A;
+    -fx-faint-focus-color: transparent;
+}
+.banner {
+    -fx-background-radius: 22;
+    -fx-background-color: #FFE6E1;
+    -fx-padding: 0 26 0 28;
+}
+.banner.blue { -fx-background-color: #E0EDFF; }
+.panel {
+    -fx-background-color: white;
+    -fx-background-radius: 20;
+    -fx-padding: 20 24;
+    -fx-effect: dropshadow(gaussian, rgba(42,55,72,0.055), 14, 0, 0, 4);
+}
+.notice {
+    -fx-background-color: #FFFFFF;
+    -fx-background-radius: 12;
+    -fx-border-color: transparent transparent transparent #FF7A7A;
+    -fx-border-width: 0 0 0 4;
+    -fx-padding: 10 16;
+}
+.instructor-page .combo-box, .instructor-page .date-picker,
+.instructor-page .text-field, .instructor-page .text-area {
+    -fx-background-color: #F8FAFD;
+    -fx-text-fill: #2A3748;
+    -fx-prompt-text-fill: #68778A;
+    -fx-border-color: #D9E1EB;
+    -fx-background-radius: 11;
+    -fx-border-radius: 11;
+    -fx-min-height: 39;
+    -fx-padding: 0 6;
+}
+.instructor-page .text-field { -fx-padding: 8 12; }
+.instructor-page .text-area { -fx-padding: 6; }
+.instructor-page .text-area .content,
+.instructor-page .text-area .scroll-pane,
+.instructor-page .text-area .viewport,
+.instructor-page .date-picker > .text-field,
+.instructor-page .arrow-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+.instructor-page .date-picker > .text-field { -fx-padding: 4 6; -fx-min-height: 32; }
+.instructor-page .combo-box:focused, .instructor-page .date-picker:focused,
+.instructor-page .text-field:focused, .instructor-page .text-area:focused {
+    -fx-border-color: #FF7A7A;
+}
+.action {
+    -fx-background-color: #2A3748;
+    -fx-text-fill: white;
+    -fx-background-radius: 22;
+    -fx-padding: 10 22;
+    -fx-cursor: hand;
+}
+.action:hover { -fx-background-color: #405774; }
+.action.secondary {
+    -fx-background-color: #EDF2F8;
+    -fx-text-fill: #2A3748;
+}
+.action.secondary:hover { -fx-background-color: #DCE9FA; }
+.action.danger { -fx-background-color: #FFE6E1; -fx-text-fill: #923F3F; }
+.action.danger:hover { -fx-background-color: #FFD0CA; }
+.action:focused { -fx-effect: dropshadow(gaussian, #FF7A7A, 5, 0.55, 0, 0); }
+.status {
+    -fx-background-color: #E0EDFF;
+    -fx-text-fill: #254877;
+    -fx-padding: 6 13;
+    -fx-background-radius: 18;
+}
+.status.good { -fx-background-color: #DCF5EA; -fx-text-fill: #21604C; }
+.status.attention { -fx-background-color: #FFE6E1; -fx-text-fill: #923F3F; }
+.status.quiet { -fx-background-color: #EDF2F8; -fx-text-fill: #54657B; }

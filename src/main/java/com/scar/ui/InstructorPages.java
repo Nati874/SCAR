@@ -7,15 +7,17 @@ import com.scar.model.ResourceStatus;
 import com.scar.model.TimeSlot;
 import com.scar.service.AuthService;
 import com.scar.service.AuthenticationException;
-import com.scar.service.FaultReportService.FaultReportSummary;
 import com.scar.service.FaultReportService;
-import com.scar.service.InstructorCatalog.Item;
+import com.scar.service.FaultReportService.FaultReportSummary;
 import com.scar.service.InstructorCatalog;
-import com.scar.service.ReservationService.ReservationSummary;
+import com.scar.service.InstructorCatalog.Item;
 import com.scar.service.ReservationService;
+import com.scar.service.ReservationService.ReservationSummary;
 
+import javafx.beans.binding.Bindings;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
@@ -24,8 +26,14 @@ import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.text.Font;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -38,6 +46,14 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 final class InstructorPages {
+    private static final Font REGULAR = face("Regular");
+    private static final Font BOLD = face("Bold");
+
+    private static Font face(String weight) {
+        String path = "/fonts/GlacialIndifference-" + weight + ".otf";
+        return InstructorDashboard.loadFont(path, 15);
+    }
+
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
     private final FaultReportService faults;
     private final ReservationService reservations;
@@ -55,7 +71,7 @@ final class InstructorPages {
     }
 
     VBox rooms(String query) {
-        Page page = new Page("My room", query.isEmpty()
+        Page page = new Page("My rooms", "instructor-chemistry-lab", true, query.isEmpty()
                 ? "Check your assigned laboratories or browse all facilities."
                 : "Search results for " + query);
         ComboBox<String> scope = choices("Show facilities", "Assigned to me", "All facilities", "Rooms", "Equipment");
@@ -63,7 +79,7 @@ final class InstructorPages {
             scope.setValue("All facilities");
         }
         VBox results = new VBox(12);
-        page.add(scope, results);
+        page.add(split(text("Rooms and equipment", 20, true), scope), results);
         loadCatalog(page, items -> {
             Runnable refresh = () -> {
                 results.getChildren().clear();
@@ -75,13 +91,13 @@ final class InstructorPages {
                         default -> true;
                     };
                     if (include && item.toString().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT))) {
-                        results.getChildren().add(card(text(item.name(), 19, true),
-                                text(item.type() + " #" + item.id() + "   /   " + item.location()
-                                        + "   /   " + display(item.status()), 15, false)));
+                        results.getChildren().add(card(summary(item.name(),
+                                item.type() + " #" + item.id() + "   /   " + item.location(), item.status())));
                     }
                 }
                 if (results.getChildren().isEmpty()) {
-                    results.getChildren().add(text("No matching facilities. Try another filter or search.", 16, false));
+                    results.getChildren().add(card(text("No matching facilities", 18, true),
+                            text("Choose All facilities or try a different search.", 15, false)));
                 }
             };
             scope.setOnAction(e -> refresh.run());
@@ -102,7 +118,7 @@ final class InstructorPages {
     }
 
     VBox reportFault(Runnable history) {
-        Page page = new Page("Report Fault", "Select the affected room or device and describe what went wrong.");
+        Page page = new Page("Report a fault", "instructor-maintenance", false, "Select the affected room or device and describe what went wrong.");
         ComboBox<Item> target = new ComboBox<>();
         target.setAccessibleText("Affected facility");
         target.setPromptText("Select a room or equipment");
@@ -111,7 +127,7 @@ final class InstructorPages {
         details.setPromptText("What happened? Include any error messages or steps to reproduce it.");
         details.setAccessibleText("Fault details");
         details.setWrapText(true);
-        details.setPrefRowCount(5);
+        details.setPrefRowCount(4);
         Button send = action("Submit report", () -> {
             Item item = target.getValue();
             String description = details.getText().strip();
@@ -129,7 +145,7 @@ final class InstructorPages {
         });
         send.setDisable(true);
         page.add(card(text("Room or equipment", 18, true), target, text("Fault details", 18, true),
-                details, new FlowPane(10, 8, send, action("Issue History", history))));
+                details, new FlowPane(10, 8, send, secondary("Issue History", history))));
         loadCatalog(page, items -> {
             target.getItems().setAll(items);
             if (items.isEmpty()) {
@@ -141,25 +157,25 @@ final class InstructorPages {
     }
 
     VBox history() {
-        Page page = new Page("Issue History", "Follow the maintenance status of your reports.");
+        Page page = new Page("Issue history", "Studying-bro", true, "Follow the maintenance status of your reports.");
         ComboBox<String> status = choices("Report status", "All reports", "Open", "In progress", "Resolved");
         VBox results = new VBox(12);
-        page.add(status, results);
+        page.add(split(text("Your reports", 20, true), status), results);
         Consumer<List<FaultReportSummary>> loaded = reports -> {
             Runnable refresh = () -> {
                 results.getChildren().clear();
                 for (var report : reports) {
                     if (status.getSelectionModel().getSelectedIndex() == 0
                             || status.getValue().equalsIgnoreCase(display(report.status()))) {
-                        results.getChildren().add(card(text(report.resourceName() + "   /   "
-                                        + display(report.status()), 19, true),
-                                text("#" + report.reportId() + "   /   " + report.location()
-                                        + "   /   " + DATE.format(report.reportedAt()), 15, false),
+                        results.getChildren().add(card(summary(report.resourceName(),
+                                "Report #" + report.reportId() + "   /   " + report.location()
+                                        + "   /   " + DATE.format(report.reportedAt()), report.status()),
                                 text(report.details(), 16, false)));
                     }
                 }
                 if (results.getChildren().isEmpty()) {
-                    results.getChildren().add(text("No reports for this filter.", 16, false));
+                    results.getChildren().add(card(text("No reports here", 18, true),
+                            text("Try another filter or use Report Fault to submit an issue.", 15, false)));
                 }
             };
             status.setOnAction(e -> refresh.run());
@@ -175,7 +191,7 @@ final class InstructorPages {
     }
 
     VBox booking(Runnable myReservations) {
-        Page page = new Page("Reservation", "Choose a date and a time range to check availability.");
+        Page page = new Page("Schedule a session", "Lesson-rafiki", false, "Choose a date and a time range to check availability.");
         LocalDateTime start = LocalDateTime.now().plusHours(1).withMinute(0);
         if (start.getHour() == 23) {
             start = start.plusHours(1);
@@ -228,7 +244,7 @@ final class InstructorPages {
                 }
             });
         });
-        page.add(card(kind, fields, new FlowPane(10, 8, find, action("My reserve", myReservations))), results);
+        page.add(card(split(text("Session details", 20, true), kind), fields, new FlowPane(10, 8, find, secondary("My reservations", myReservations))), results);
         return page;
     }
 
@@ -238,11 +254,11 @@ final class InstructorPages {
     }
 
     VBox myReservations() {
-        Page page = new Page("My reserve", "Manage bookings and review completed or cancelled sessions.");
+        Page page = new Page("My reservations", "instructor-time-management", true, "Manage bookings and review completed or cancelled sessions.");
         ComboBox<String> filter = choices("Reservation status", "All bookings", "Reserved", "Checked in",
                 "Checked out", "Cancelled");
         VBox results = new VBox(12);
-        page.add(filter, results);
+        page.add(split(text("Your bookings", 20, true), filter), results);
         if (actor == null) {
             LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(9).withMinute(0);
             showBookings(page, filter, results, List.of(new ReservationSummary(1L, "Computing Lab",
@@ -263,8 +279,8 @@ final class InstructorPages {
                     continue;
                 }
                 long id = booking.reservationId();
-                VBox row = card(text(booking.resourceName() + "   /   " + display(booking.status()), 19, true),
-                        text("#" + id + "   /   " + booking.resourceType() + "   /   " + booking.location(), 15, false),
+                VBox row = card(summary(booking.resourceName(), "Booking #" + id + "   /   "
+                        + booking.resourceType() + "   /   " + booking.location(), booking.status()),
                         text(range(booking.startTime(), booking.endTime()), 17, true));
                 FlowPane actions = new FlowPane(10, 8);
                 actions.setDisable(actor == null);
@@ -283,18 +299,19 @@ final class InstructorPages {
                 });
                 if (booking.status() == ReservationStatus.RESERVED) {
                     VBox editor = new VBox(8);
+                    editor.managedProperty().bind(Bindings.isNotEmpty(editor.getChildren()));
                     row.getChildren().addAll(actions, editor);
                     actions.getChildren().addAll(
                             action("Check in", () -> change.accept(() -> reservations.checkIn(actor, id))),
-                            action("Reschedule", () -> {
+                            secondary("Reschedule", () -> {
                                 SlotFields fields = new SlotFields(booking.startTime(), booking.endTime());
                                 editor.getChildren().setAll(fields, action("Save new time", () ->
                                         fields.submit(page, slot -> change.accept(() -> reservations.reschedule(actor, id, slot)))));
                             }),
-                            action("Cancel booking", () -> editor.getChildren().setAll(
+                            danger("Cancel booking", () -> editor.getChildren().setAll(
                                     text("Cancel this reservation?", 16, true),
                                     new FlowPane(10, 8, action("Keep booking", () -> editor.getChildren().clear()),
-                                            action("Confirm cancellation", () -> change.accept(() -> reservations.cancel(actor, id)))))));
+                                            danger("Confirm cancellation", () -> change.accept(() -> reservations.cancel(actor, id)))))));
                 } else if (booking.status() == ReservationStatus.CHECKED_IN) {
                     actions.getChildren().add(action("Check out", () -> change.accept(() -> reservations.checkOut(actor, id))));
                     row.getChildren().add(actions);
@@ -302,7 +319,8 @@ final class InstructorPages {
                 results.getChildren().add(row);
             }
             if (results.getChildren().isEmpty()) {
-                results.getChildren().add(text("No bookings for this filter.", 16, false));
+                results.getChildren().add(card(text("No bookings here", 18, true),
+                        text("Try another filter or open Reservation to schedule a session.", 15, false)));
             }
         };
         filter.setOnAction(e -> refresh.run());
@@ -312,26 +330,28 @@ final class InstructorPages {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm")
             .withResolverStyle(ResolverStyle.STRICT);
 
-    private static final class SlotFields extends FlowPane {
+    private static final class SlotFields extends HBox {
         private final DatePicker day;
         private final TextField from = new TextField();
         private final TextField to = new TextField();
 
         SlotFields(LocalDateTime start, LocalDateTime end) {
-            super(16, 10);
+            super(16);
             day = new DatePicker(start.toLocalDate());
             day.setEditable(false);
             day.setAccessibleText("Reservation date");
-            day.setPrefWidth(185);
+            day.setPrefWidth(205);
+            day.setMaxWidth(Double.MAX_VALUE);
             from.setText(TIME.format(start));
             to.setText(TIME.format(end));
             from.setAccessibleText("Start time");
             to.setAccessibleText("End time");
-            from.setPrefColumnCount(6);
-            to.setPrefColumnCount(6);
+            from.setPrefColumnCount(9);
+            to.setPrefColumnCount(9);
             getChildren().addAll(new VBox(6, text("Date", 15, true), day),
                     new VBox(6, text("Start (HH:mm)", 15, true), from),
                     new VBox(6, text("End (HH:mm)", 15, true), to));
+            getChildren().forEach(field -> HBox.setHgrow(field, Priority.ALWAYS));
         }
 
         void onChange(Runnable reset) {
@@ -362,7 +382,8 @@ final class InstructorPages {
     }
 
     VBox settings(String name) {
-        Page page = new Page("Settings", name + "   /   Instructor" + (actor == null ? "" : "   /   " + actor.getEmail()));
+        Page page = new Page("Account settings", "instructor-secure-data", true,
+                name + (actor == null ? "" : "   /   " + actor.getEmail()));
         PasswordField current = password("Current password");
         PasswordField next = password("New password");
         PasswordField confirm = password("Confirm new password");
@@ -399,16 +420,25 @@ final class InstructorPages {
         });
         save.setDisable(actor == null);
         confirm.setOnAction(event -> save.fire());
-        page.add(card(text("Change password", 21, true), text("Use 12 to 1024 characters.", 15, false),
-                current, next, confirm, save));
+        HBox pair = new HBox(16, passwordInput(next), passwordInput(confirm));
+        page.add(card(text("Change password", 21, true), passwordInput(current), pair,
+                text("Use 12 to 1024 characters and choose a different password.", 14, false), save));
         return page;
+    }
+
+    private static VBox passwordInput(PasswordField field) {
+        VBox input = new VBox(5, text(field.getAccessibleText(), 15, true), field);
+        input.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(input, Priority.ALWAYS);
+        return input;
     }
 
     private static PasswordField password(String prompt) {
         PasswordField field = new PasswordField();
-        field.setPromptText(prompt);
+        field.setPromptText(prompt.startsWith("Confirm") ? "Repeat your new password"
+                : "Enter your " + prompt.toLowerCase(Locale.ROOT));
         field.setAccessibleText(prompt);
-        field.setMaxWidth(400);
+        field.setMaxWidth(Double.MAX_VALUE);
         return field;
     }
 
@@ -427,39 +457,94 @@ final class InstructorPages {
     private static Label text(String value, int size, boolean bold) {
         Label label = new Label(value);
         label.setWrapText(true);
-        label.setStyle("-fx-text-fill: #2A3748; -fx-font-size: " + size + "px;"
-                + (bold ? "-fx-font-weight: bold;" : ""));
+        label.setFont(new Font((bold ? BOLD : REGULAR).getName(), size));
         return label;
     }
 
     private static VBox card(Node... children) {
         VBox box = new VBox(12, children);
-        box.setPadding(new Insets(20));
-        box.setStyle("-fx-background-color: white; -fx-background-radius: 18;");
+        box.getStyleClass().add("panel");
         return box;
     }
 
     private static Button action(String label, Runnable handler) {
         Button button = new Button(label);
-        button.setStyle("-fx-background-color: #2A3748; -fx-text-fill: white; -fx-padding: 9 18;"
-                + "-fx-background-radius: 24; -fx-cursor: hand;");
+        button.setFont(BOLD);
+        button.getStyleClass().add("action");
         button.setOnAction(e -> handler.run());
         return button;
+    }
+
+    private static Button secondary(String label, Runnable handler) {
+        Button button = action(label, handler);
+        button.getStyleClass().add("secondary");
+        return button;
+    }
+
+    private static Button danger(String label, Runnable handler) {
+        Button button = action(label, handler);
+        button.getStyleClass().add("danger");
+        return button;
+    }
+
+    private static HBox split(Node left, Node right) {
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox row = new HBox(10, left, spacer, right);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
+    }
+
+    private static HBox summary(String title, String details, Enum<?> status) {
+        String value = display(status);
+        Label badge = text(Character.toUpperCase(value.charAt(0)) + value.substring(1), 14, true);
+        badge.setMinWidth(Region.USE_PREF_SIZE);
+        badge.getStyleClass().add("status");
+        if (status == ResourceStatus.AVAILABLE || status == FaultReportStatus.RESOLVED
+                || status == ReservationStatus.CHECKED_IN) {
+            badge.getStyleClass().add("good");
+        } else if (status == ResourceStatus.UNDER_MAINTENANCE || status == FaultReportStatus.OPEN) {
+            badge.getStyleClass().add("attention");
+        } else if (status == ReservationStatus.CANCELLED || status == ReservationStatus.CHECKED_OUT) {
+            badge.getStyleClass().add("quiet");
+        }
+        return split(new VBox(5, text(title, 20, true), text(details, 15, false)), badge);
     }
 
     private final class Page extends VBox {
         private final Label feedback = text("", 16, true);
 
-        Page(String title, String subtitle) {
-            super(14);
-            setPadding(new Insets(20, 10, 24, 0));
-            setStyle("-fx-font-family: 'Glacial Indifference'; -fx-font-size: 16px; -fx-accent: #2A3748;");
-            Label badge = text(actor == null ? "READ-ONLY PREVIEW" : "INSTRUCTOR", 13, true);
-            badge.setStyle(badge.getStyle() + "-fx-background-color: #FF7A7A; -fx-padding: 5 12;"
-                    + "-fx-background-radius: 18;");
+        Page(String title, String illustration, boolean blue, String subtitle) {
+            super(16);
+            setPadding(new Insets(12, 10, 22, 2));
+            getStyleClass().add("instructor-page");
+            getStylesheets().add(InstructorPages.class.getResource("/instructor-pages.css").toExternalForm());
+
+            VBox copy = new VBox(7, text(title, 28, true), text(subtitle, 16, false));
+            if (actor == null) {
+                copy.getChildren().add(text("Read-only preview", 13, true));
+            }
+            copy.setAlignment(Pos.CENTER_LEFT);
+            copy.setMinWidth(0);
+            HBox.setHgrow(copy, Priority.ALWAYS);
+            String url = InstructorPages.class.getResource("/images/" + illustration + ".png").toExternalForm();
+            ImageView art = new ImageView(new Image(url, 360, 310, true, true));
+            art.setPreserveRatio(true);
+            art.setFitWidth(182);
+            art.setFitHeight(146);
+            art.setAccessibleText(title + " illustration");
+            HBox header = new HBox(20, copy, art);
+            header.setAlignment(Pos.CENTER_LEFT);
+            header.setMinHeight(144);
+            header.getStyleClass().add("banner");
+            if (blue) {
+                header.getStyleClass().add("blue");
+            }
+            feedback.getStyleClass().add("notice");
+            feedback.setMaxWidth(Double.MAX_VALUE);
             feedback.managedProperty().bind(feedback.visibleProperty());
             message("");
-            add(badge, text(title, 32, true), text(subtitle, 17, false), feedback);
+            add(header, feedback);
         }
 
         void add(Node... nodes) {
