@@ -2,6 +2,16 @@
 
 ## Status
 
+### Local campus service verification, 27 December 2026
+
+Verified the populated staging database in a separate process using opt-in SampleCampusVerifyIT (-Dscar.verifyCampus=true) on Java 21 before installing data/scardb.mv.db. All checks passed (1/1 test, 0 failures/errors):
+
+- FacilityService returned all 64 rooms (24 lecture rooms, 40 labs across 5 buildings), 16 assigned labs, and 4 available unassigned instructors.
+- AdminCatalog loaded 40 lab locations, 204 equipment items, and 110 reservations across the 3-week history / 2-week upcoming window.
+- ReservationAuditService returned 228 append-only lifecycle events across paged queries.
+- FaultReportService returned all 32 admin fault reports with valid status/resolution constraints.
+- InstructorCatalog, ReservationService, and FaultReportService returned assigned labs, booking histories, and fault reports cleanly for the featured student and instructor accounts.
+
 ### Current local verification, 27 December 2026
 
 The local sample sign-in work is complete. A separate process reopened the prepared H2 file and verified all 106 accounts through the authentication service before installation. All six administrators reached normal authentication, had directory and audit access and saw 106 people. The 80 students and 20 instructors reached the password-change requirement. They did not receive administrator permissions. Verification did not consume a temporary password.
