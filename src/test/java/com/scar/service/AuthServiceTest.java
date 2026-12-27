@@ -70,6 +70,84 @@ class AuthServiceTest {
     }
 
     @Test
+    void passwordChangeRequiresCurrentPasswordAndStoresOnlyNewHash() {
+        Student student = student("student@example.edu", "STU-PW");
+        PasswordHasher hasher = new PasswordHasher();
+        AccountCredential credential = new AccountCredential(
+                student, hasher.hash("current password".toCharArray()));
+        when(personRepository.findByEmailIgnoreCase("student@example.edu"))
+                .thenReturn(Optional.of(student));
+        when(credentialRepository.findById("STU-PW")).thenReturn(Optional.of(credential));
+        when(personRepository.findById("STU-PW")).thenReturn(Optional.of(student));
+        when(credentialRepository.save(any(AccountCredential.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        char[] currentPassword = "current password".toCharArray();
+        char[] newPassword = "a new secure password".toCharArray();
+        authService.changePassword("student@example.edu", currentPassword, newPassword);
+
+        assertTrue(hasher.matches("a new secure password".toCharArray(),
+                credential.getPasswordHash()));
+        assertFalse(hasher.matches("current password".toCharArray(),
+                credential.getPasswordHash()));
+        assertTrue(allCleared(currentPassword));
+        assertTrue(allCleared(newPassword));
+
+        assertThrows(AuthenticationException.class, () -> authService.changePassword(
+                "student@example.edu",
+                "incorrect current password".toCharArray(),
+                "another secure password".toCharArray()));
+    }
+
+    @Test
+    void administratorCanResetPasswordButStudentsCannot() {
+        Admin administrator = new Admin(
+                "Sample", null, "Admin", null, "admin@example.edu", "ADM-PW");
+        Student target = student("student@example.edu", "STU-TARGET");
+        PasswordHasher hasher = new PasswordHasher();
+        AccountCredential administratorCredential = new AccountCredential(
+                administrator, hasher.hash("administrator password".toCharArray()));
+        AccountCredential targetCredential = new AccountCredential(
+                target, hasher.hash("old target password".toCharArray()));
+        when(personRepository.findByEmailIgnoreCase("admin@example.edu"))
+                .thenReturn(Optional.of(administrator));
+        when(personRepository.findById("ADM-PW")).thenReturn(Optional.of(administrator));
+        when(personRepository.findByEmailIgnoreCase("student@example.edu"))
+                .thenReturn(Optional.of(target));
+        when(credentialRepository.findById("ADM-PW"))
+                .thenReturn(Optional.of(administratorCredential));
+        when(credentialRepository.findById("STU-TARGET")).thenReturn(Optional.of(targetCredential));
+        when(credentialRepository.save(any(AccountCredential.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        authService.adminResetPassword(
+                "admin@example.edu",
+                "administrator password".toCharArray(),
+                "student@example.edu",
+                "temporary secure password".toCharArray());
+
+        assertTrue(hasher.matches("temporary secure password".toCharArray(),
+                targetCredential.getPasswordHash()));
+
+        Student student = student("student@example.edu", "STU-REQUESTER");
+        AccountCredential studentCredential = new AccountCredential(
+                student, hasher.hash("student password".toCharArray()));
+        when(personRepository.findByEmailIgnoreCase("student@example.edu"))
+                .thenReturn(Optional.of(student));
+        when(personRepository.findById("STU-REQUESTER")).thenReturn(Optional.of(student));
+        when(credentialRepository.findById("STU-REQUESTER"))
+                .thenReturn(Optional.of(studentCredential));
+
+        assertThrows(SecurityException.class, () -> authService.adminResetPassword(
+                "student@example.edu",
+                "student password".toCharArray(),
+                "student@example.edu",
+                "unauthorized reset password".toCharArray()));
+        assertTrue(hasher.matches("temporary secure password".toCharArray(),
+                targetCredential.getPasswordHash()));
+    }
+
+    @Test
     void administratorOnlyPermissionsAreDerivedFromPersistedRole() {
         Admin claimedAdmin = new Admin(
                 "Sample", null, "Admin", null, "admin@example.edu", "ADM-1");
@@ -85,6 +163,15 @@ class AuthServiceTest {
         assertFalse(authService.hasPermission(persistedStudent, Action.MANAGE_FAULT_REPORTS));
         assertFalse(authService.hasPermission(persistedStudent, Action.VIEW_RESERVATION_HISTORY));
         assertFalse(authService.hasPermission(persistedStudent, "madeUpAction"));
+    }
+
+    private boolean allCleared(char[] value) {
+        for (char character : value) {
+            if (character != '\0') {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Test
