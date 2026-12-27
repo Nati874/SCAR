@@ -15,12 +15,26 @@ final class AdminReports {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
 
     static VBox page(List<AdminReport> reports, Admin actor, FaultReportService faults, AdminDashboard dashboard) {
-        return new VBox(16, banner("Fault reports", "Track room and equipment repairs.", "instructor-maintenance"),
-                new AdminList<>(reports, "Search by report number, resource, reporter or details",
+        var list = new AdminList<>(reports, "Search by report number, resource, reporter or details",
                         r -> r.summary().reportId() + " " + r.summary().resourceName() + " " + r.location()
                                 + " " + r.reporter() + " " + r.summary().details(),
                         r -> label(r.summary().status()), r -> card(r, actor, faults, dashboard),
-                        "All reports", "Pending", "In progress", "Resolved"));
+                        "All reports", "Pending", "In progress", "Resolved");
+        var export = action("Export CSV", () -> {
+            var matches = list.matches();
+            AdminCsv.export(dashboard, "fault-reports.csv", "fault reports", out -> {
+                out.write("report_id,resource,location,reporter,status,reported_at,resolved_at,details\n");
+                for (var report : matches) {
+                    var item = report.summary();
+                    out.write(AdminCsv.csv(item.reportId(), item.resourceName(), report.location(), report.reporter(),
+                            label(item.status()), item.reportedAt(), report.resolvedAt(), item.details()));
+                    out.newLine();
+                }
+                return matches.size();
+            });
+        }, "secondary");
+        return new VBox(16, banner("Fault reports", "Track room and equipment repairs.", "instructor-maintenance"),
+                row(text("Export all matching reports across pages.", "muted"), space(), export), list);
     }
 
     private static String label(FaultReportStatus status) {

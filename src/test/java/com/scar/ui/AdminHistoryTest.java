@@ -8,6 +8,6 @@ class AdminHistoryTest {
     @Test
     void csvQuotesNamesAndTreatsSpreadsheetFormulasAsText() {
         assertEquals("\"A, B\",\"West \"\"Lab\"\"\",\"'=1+1\",\"\"",
-                AdminHistory.csv("A, B", "West \"Lab\"", "=1+1", null));
+                AdminCsv.csv("A, B", "West \"Lab\"", "=1+1", null));
     }
 }

@@ -16,6 +16,12 @@ import static com.scar.ui.AdminViews.*;
 // Limit the number of JavaFX controls built for large inventories and report histories.
 final class AdminList<T> extends VBox {
     private static final int PAGE_SIZE = 8;
+    private List<T> matches = List.of();
+
+    List<T> matches() {
+        return matches;
+    }
+
     private final VBox rows = new VBox(12);
     private final Function<T, Node> render;
 
@@ -34,7 +40,7 @@ final class AdminList<T> extends VBox {
         getChildren().addAll(row(search, filter), rows);
         Runnable update = () -> {
             String query = search.getText().strip().toLowerCase(Locale.ROOT);
-            List<T> matches = items.stream()
+            matches = items.stream()
                     .filter(item -> filter.getSelectionModel().getSelectedIndex() == 0
                             || category.apply(item).equals(filter.getValue()))
                     .filter(item -> description.apply(item).toLowerCase(Locale.ROOT).contains(query))

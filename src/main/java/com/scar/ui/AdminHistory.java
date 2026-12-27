@@ -7,17 +7,11 @@ import com.scar.service.ReservationAuditService.Entry;
 import com.scar.service.ReservationAuditService.Filter;
 import javafx.scene.control.*;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 import org.springframework.data.domain.Page;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
 import java.util.Locale;
-import java.util.stream.Collectors;
 
 import static com.scar.ui.AdminViews.*;
 
@@ -122,42 +116,21 @@ final class AdminHistory {
     }
 
     private void export(Filter filter) {
-        var chooser = new FileChooser();
-        chooser.setTitle("Export all matching reservation events");
-        chooser.setInitialFileName("reservation-history.csv");
-        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("CSV", "*.csv"));
-        var target = chooser.showSaveDialog(dashboard.getScene().getWindow());
-        if (target != null) dashboard.run(() -> write(filter, target.toPath()),
-                count -> dashboard.message("Exported " + count + " reservation events."));
-    }
-
-    private int write(Filter filter, Path file) {
-        int count = 0;
-        try (var out = Files.newBufferedWriter(file)) {
+        AdminCsv.export(dashboard, "reservation-history.csv", "reservation events", out -> {
+            int count = 0;
             out.write("reservation_id,resource,booked_by,actor,event,occurred_at,start,end,status,previous_start,previous_end\n");
             Page<Entry> page;
             int index = 0;
             do {
                 page = audit.entries(actor, filter, index++);
                 for (var e : page) {
-                    out.write(csv(e.reservationId(), e.resource(), e.bookedBy(), e.actor(), e.event(), e.occurredAt(),
+                    out.write(AdminCsv.csv(e.reservationId(), e.resource(), e.bookedBy(), e.actor(), e.event(), e.occurredAt(),
                             e.start(), e.end(), e.status(), e.previousStart(), e.previousEnd()));
                     out.newLine();
                     count++;
                 }
             } while (page.hasNext());
-        } catch (IOException error) {
-            throw new IllegalArgumentException("Could not complete export. Check the destination and try again.");
-        }
-        return count;
-    }
-
-    static String csv(Object... values) {
-        return Arrays.stream(values).map(value -> {
-            String s = value == null ? "" : value.toString();
-            String trimmed = s.stripLeading();
-            if (!trimmed.isEmpty() && "=+-@".indexOf(trimmed.charAt(0)) >= 0) s = "'" + s;
-            return "\"" + s.replace("\"", "\"\"") + "\"";
-        }).collect(Collectors.joining(","));
+            return count;
+        });
     }
 }
