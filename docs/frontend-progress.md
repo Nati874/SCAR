@@ -61,7 +61,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - **2026-12-27:** Center-aligned the right-side form content and inset the full-bleed sidebar artwork within a subtly rounded panel.
 - **2026-12-27:** Matched the login page background to the dashboard's `#F3F5F9` main-section color.
 - **2026-12-27:** Replaced the home classroom illustration and refreshed the student-dashboard design reference.
-- **2026-12-27:** Connected successful login to a role-aware authenticated landing screen; added persisted permission display, sign-out to login, current-password change, and administrator-verified local password recovery.
+- **2026-12-27:** Connected successful login to a role-aware authenticated landing screen; added persisted permission display, sign-out to login, current-password change, and administrator-verified local password recovery. The 54-test Maven suite passes; visual and interactive login-flow smoke testing remains.
 - **2026-12-27:** Matched the dashboard frame to the sidebar, updated the main surface color, and added a rounded inset panel.
 - **2026-12-27:** Added the Reserve section's filterable sample catalog, booking-time validation, and session-only reservation preview flow.
 - **2026-12-27:** Added the Report Fault section's location selector, description validation, confirmation feedback, and session-only history.
