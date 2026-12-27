@@ -6,6 +6,8 @@ import com.scar.service.AdminCatalog.Device;
 import com.scar.service.AdminCatalog.Inventory;
 import com.scar.service.AdminCatalog.Location;
 import com.scar.service.FacilityService;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TitledPane;
 import javafx.scene.layout.VBox;
@@ -35,7 +37,26 @@ record AdminEquipment(Admin actor, FacilityService facilities, AdminDashboard da
                     item.name() + " updated.");
         });
         save.disableProperty().bind(state.valueProperty().isEqualTo(item.status()));
-        return panel(row(text(item.name(), "heading"), space(), state, save), text(description(item), "muted"));
+        var name = field("Equipment name", item.name());
+        var model = field("Model", item.model() == null ? "" : item.model());
+        var edit = action("Save details", () -> {
+            String title = name.getText(), product = model.getText();
+            dashboard.save(() -> facilities.editEquipment(actor, item.id(), title, product), "Equipment updated.");
+        });
+        var remove = action("Remove", () -> {
+            var confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                    "Only equipment without reservations or reports can be removed. This cannot be undone.",
+                    ButtonType.OK, ButtonType.CANCEL);
+            confirm.initOwner(dashboard.getScene().getWindow());
+            confirm.setHeaderText("Remove " + item.name() + " (#" + item.id() + ")?");
+            if (confirm.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+                dashboard.save(() -> facilities.removeEquipment(actor, item.id()), item.name() + " removed.");
+            }
+        }, "danger");
+        var editor = new TitledPane("Edit equipment", new VBox(12, row(text("Name"), name, text("Model"), model),
+                row(remove, space(), edit)));
+        editor.setExpanded(false);
+        return panel(row(text(item.name(), "heading"), space(), state, save), text(description(item), "muted"), editor);
     }
 
     private TitledPane addComputer(Inventory data) {
