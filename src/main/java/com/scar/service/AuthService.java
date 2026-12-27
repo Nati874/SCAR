@@ -47,7 +47,11 @@ public class AuthService {
 
         char[] suppliedPassword = password.toCharArray();
         try {
-            return authenticate(email, suppliedPassword);
+            Person user = authenticate(email, suppliedPassword);
+            if (credentialRepository.findById(user.getUserID()).orElseThrow().isMustChangePassword()) {
+                throw new PasswordChangeRequired();
+            }
+            return user;
         } finally {
             clearPassword(suppliedPassword);
         }
@@ -89,9 +93,13 @@ public class AuthService {
         try {
             validatePassword(newPassword);
             Person person = authenticate(email, currentPassword);
+            if (Arrays.equals(currentPassword, newPassword)) {
+                throw new IllegalArgumentException("Choose a password different from your current password.");
+            }
             AccountCredential credential = credentialRepository.findById(person.getUserID())
                     .orElseThrow(() -> new IllegalStateException(
                             "Authenticated account credentials were not found"));
+            credential.setMustChangePassword(false);
             credential.setPasswordHash(passwordHasher.hash(newPassword));
             credentialRepository.save(credential);
         } finally {
@@ -118,6 +126,7 @@ public class AuthService {
             AccountCredential credential = credentialRepository.findById(target.getUserID())
                     .orElseThrow(() -> new IllegalStateException(
                             "Account credentials were not found"));
+            credential.setMustChangePassword(true);
             credential.setPasswordHash(passwordHasher.hash(newPassword));
             credentialRepository.save(credential);
         } finally {
@@ -161,7 +170,8 @@ public class AuthService {
     }
 
     private void validatePassword(char[] password) {
-        if (password == null || password.length < 12 || password.length > 1024) {
+        if (password == null || password.length < 12 || password.length > 1024
+                || java.nio.CharBuffer.wrap(password).isBlank()) {
             throw new IllegalArgumentException(
                     "Password must contain between 12 and 1024 characters");
         }
@@ -188,6 +198,21 @@ public class AuthService {
 
     @Transactional
     public Person registerUser(Person person, String password, Person requestingUser) {
+        return register(person, password, requestingUser, false);
+    }
+
+    @Transactional
+    public void provision(Person actor, Person person, String temporaryPassword) {
+        if (!hasPermission(actor, Action.REGISTER_USER)) {
+            throw new SecurityException("Only administrators can provision accounts.");
+        }
+        if (!(person instanceof Student || person instanceof Instructor)) {
+            throw new IllegalArgumentException("Choose Student or Instructor.");
+        }
+        register(person, temporaryPassword, actor, true);
+    }
+
+    private Person register(Person person, String password, Person requestingUser, boolean temporary) {
         validateRegistration(person, password);
         if (!(person instanceof Student) && !hasPermission(requestingUser, Action.REGISTER_USER)) {
             throw new SecurityException("Only an administrator can register instructors or administrators");
@@ -209,7 +234,9 @@ public class AuthService {
         } finally {
             Arrays.fill(rawPassword, '\0');
         }
-        credentialRepository.save(new AccountCredential(savedPerson, passwordHash));
+        var credential = new AccountCredential(savedPerson, passwordHash);
+        credential.setMustChangePassword(temporary);
+        credentialRepository.save(credential);
         return savedPerson;
     }
 
@@ -248,7 +275,7 @@ public class AuthService {
                 || person.getLastName() == null || person.getLastName().isBlank()) {
             throw new IllegalArgumentException("First and last names are required");
         }
-        if (password == null || password.length() < 12 || password.length() > 1024) {
+        if (password == null || password.isBlank() || password.length() < 12 || password.length() > 1024) {
             throw new IllegalArgumentException("Password must contain between 12 and 1024 characters");
         }
         if (!(person instanceof Student || person instanceof Instructor || person instanceof Admin)) {
