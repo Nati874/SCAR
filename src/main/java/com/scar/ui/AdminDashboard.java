@@ -62,7 +62,9 @@ public final class AdminDashboard extends BorderPane {
         Label role = text("ADMINISTRATOR", "role");
         VBox wordmark = new VBox(1, brand, role);
         wordmark.setPadding(new Insets(0, 12, 16, 12));
-        Button toggle = nav("Collapse", "M2 4H20M2 11H20M2 18H20");
+        Button toggle = InstructorDashboard.createSidebarToggle();
+        HBox toggleRow = new HBox(toggle);
+        toggleRow.setPadding(new Insets(0, 0, 14, 9));
         link("Overview", "M2 2H9V9H2ZM13 2H20V9H13ZM2 13H9V20H2ZM13 13H20V20H13Z",
                 () -> load(() -> catalog.overview(admin, LocalDate.now()),
                         data -> display(AdminOverview.page(admin.getFirstName(), data))));
@@ -82,7 +84,7 @@ public final class AdminDashboard extends BorderPane {
         VBox.setVgrow(spacer, Priority.ALWAYS);
         Button exit = nav("Sign out", "M10 2H2V20H10M14 6L20 11L14 16M20 11H7");
         exit.setOnAction(event -> signOut.run());
-        sidebar.getChildren().addAll(wordmark, toggle);
+        sidebar.getChildren().addAll(wordmark, toggleRow);
         sidebar.getChildren().addAll(links);
         sidebar.getChildren().addAll(spacer, exit);
         sidebar.setPadding(new Insets(24, 14, 20, 14));
@@ -93,16 +95,16 @@ public final class AdminDashboard extends BorderPane {
             brand.setText(expanded ? "SCAR" : "S");
             role.setVisible(expanded);
             role.setManaged(expanded);
-            toggle.setText(expanded ? "Collapse" : "Expand");
-            toggle.setAccessibleText(toggle.getText());
-            toggle.getTooltip().setText(toggle.getText());
+            toggle.setAccessibleText(expanded ? "Collapse sidebar" : "Expand sidebar");
+            toggle.getTooltip().setText(toggle.getAccessibleText());
             for (Node item : sidebar.getChildren()) {
                 if (item instanceof Button button) {
                     button.setContentDisplay(expanded ? ContentDisplay.LEFT : ContentDisplay.GRAPHIC_ONLY);
                 }
             }
             resize.stop();
-            resize.getKeyFrames().setAll(new KeyFrame(Duration.millis(260),
+            resize.getKeyFrames().setAll(new KeyFrame(Duration.millis(280),
+                    new KeyValue(toggle.getGraphic().rotateProperty(), expanded ? 180 : 0, Interpolator.EASE_BOTH),
                     new KeyValue(sidebar.prefWidthProperty(), expanded ? 212 : 78, Interpolator.EASE_BOTH)));
             resize.play();
         });

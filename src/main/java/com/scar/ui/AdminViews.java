@@ -106,12 +106,6 @@ final class AdminViews {
         copy.setAlignment(Pos.CENTER_LEFT);
         HBox banner = row(copy, space(), art);
         banner.getStyleClass().add("hero");
-        var clip = new javafx.scene.shape.Rectangle();
-        clip.widthProperty().bind(banner.widthProperty());
-        clip.heightProperty().bind(banner.heightProperty());
-        clip.setArcWidth(40);
-        clip.setArcHeight(40);
-        banner.setClip(clip);
         return banner;
     }
 }

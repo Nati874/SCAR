@@ -72,8 +72,8 @@ public final class InstructorDashboard extends BorderPane {
     private final Map<Section, Label> navigationLabels = new EnumMap<>(Section.class);
     private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
     private final List<Node> collapsibleNodes = new ArrayList<>();
-    private final Button sidebarToggle = new Button();
-    private final SVGPath toggleChevron = icon("M9 6l6 6-6 6", Color.web(NAVY), true, 16);
+    private final Button sidebarToggle = createSidebarToggle();
+    private final Node toggleChevron = sidebarToggle.getGraphic();
     private final InstructorPages pages;
     private final TextField search = new TextField();
     private Font uiRegularFont;
@@ -171,6 +171,23 @@ public final class InstructorDashboard extends BorderPane {
         }
     }
 
+    static Button createSidebarToggle() {
+        Button sidebarToggle = new Button();
+        SVGPath toggleChevron = icon("M9 6l6 6-6 6", Color.web(NAVY), true, 16);
+        toggleChevron.setStrokeWidth(2.3);
+        toggleChevron.setRotate(180);
+        sidebarToggle.setGraphic(toggleChevron);
+        sidebarToggle.setAccessibleText("Collapse sidebar");
+        sidebarToggle.setTooltip(new Tooltip("Collapse sidebar"));
+        sidebarToggle.setAlignment(Pos.CENTER);
+        sidebarToggle.setPrefSize(32, 32);
+        sidebarToggle.setMinSize(32, 32);
+        sidebarToggle.setMaxSize(32, 32);
+        sidebarToggle.setStyle(
+                "-fx-background-color: white; -fx-background-radius: 999; -fx-padding: 0; -fx-cursor: hand;");
+        return sidebarToggle;
+    }
+
     private Node createSidebar() {
         brandWordmark = new Label("SCAR");
         brandWordmark.setFont(Font.font(wordmarkFont.getName(), 32));
@@ -184,17 +201,6 @@ public final class InstructorDashboard extends BorderPane {
         brandRow.setMinHeight(38);
         brandRow.setPadding(new Insets(4, 0, 12, 0));
 
-        toggleChevron.setStrokeWidth(2.3);
-        toggleChevron.setRotate(180);
-        sidebarToggle.setGraphic(toggleChevron);
-        sidebarToggle.setAccessibleText("Collapse sidebar");
-        sidebarToggle.setTooltip(new Tooltip("Collapse sidebar"));
-        sidebarToggle.setAlignment(Pos.CENTER);
-        sidebarToggle.setPrefSize(32, 32);
-        sidebarToggle.setMinSize(32, 32);
-        sidebarToggle.setMaxSize(32, 32);
-        sidebarToggle.setStyle(
-                "-fx-background-color: white; -fx-background-radius: 999; -fx-padding: 0; -fx-cursor: hand;");
         sidebarToggle.setOnAction(event -> applySidebarState(!expanded, true));
 
         HBox toggleRow = new HBox(sidebarToggle);
@@ -659,7 +665,7 @@ public final class InstructorDashboard extends BorderPane {
         return path;
     }
 
-    private SVGPath icon(String path, Color color, boolean stroked, double size) {
+    private static SVGPath icon(String path, Color color, boolean stroked, double size) {
         SVGPath icon = new SVGPath();
         icon.setContent(path);
         icon.setFill(stroked ? Color.TRANSPARENT : color);

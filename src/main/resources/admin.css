@@ -11,13 +11,12 @@
 }
 .admin .scroll-pane, .admin .viewport { -fx-background-color: transparent; }
 .admin .hero {
-    -fx-background-image: url("images/login-sidebar-gradient.png");
-    -fx-background-size: 100% 100%;
+    -fx-background-color: #FF7A7A;
+    -fx-background-radius: 20;
     -fx-padding: 4 28;
     -fx-min-height: 130;
 }
-.hero .headline { -fx-text-fill: white; }
-.hero .subtitle { -fx-text-fill: white; }
+.admin .hero .headline, .admin .hero .subtitle { -fx-text-fill: #10161E; }
 .admin .muted { -fx-text-fill: #57687D; -fx-font-size: 14px; }
 .admin .number { -fx-text-fill: #01657D; }
 .admin .track {

@@ -71,8 +71,8 @@ class AdminLoginIT {
             ready("Welcome, Sara!");
             assertInstanceOf(AdminDashboard.class, fx(() -> stage.getScene().getRoot()));
             fx(() -> {
-                click("Collapse");
-                click("Expand");
+                click("Collapse sidebar");
+                click("Expand sidebar");
                 return null;
             });
             open("Assignments", "Lab assignments");
