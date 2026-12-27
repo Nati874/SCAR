@@ -1,0 +1,44 @@
+.admin {
+    -fx-background-color: #2A3748;
+    -fx-font-family: "Glacial Indifference";
+    -fx-font-size: 15px;
+}
+.admin .surface {
+    -fx-background-color: #F3F5F9;
+    -fx-background-radius: 28;
+    -fx-padding: 18 22 16 22;
+}
+.admin .scroll-pane, .admin .viewport { -fx-background-color: transparent; }
+.admin .hero {
+    -fx-background-image: url("images/login-sidebar-gradient.png");
+    -fx-background-size: 100% 100%;
+    -fx-padding: 4 28;
+    -fx-min-height: 130;
+}
+.hero .headline { -fx-text-fill: white; -fx-font-size: 32px; -fx-font-weight: bold; }
+.hero .subtitle { -fx-text-fill: white; -fx-font-size: 17px; }
+.admin .heading { -fx-font-size: 21px; -fx-font-weight: bold; }
+.admin .metric-label { -fx-font-weight: bold; }
+.admin .muted { -fx-text-fill: #57687D; -fx-font-size: 14px; }
+.admin .number { -fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: #01657D; }
+.admin .track {
+    -fx-min-height: 10;
+    -fx-max-height: 10;
+    -fx-background-radius: 6;
+    -fx-background-color: #EDF2F8;
+}
+.admin .panel { -fx-padding: 17 18; }
+.admin .brand { -fx-font-family: "Bodoni Moda"; -fx-font-size: 32px; -fx-text-fill: white; }
+.admin .role { -fx-text-fill: #97DDC9; -fx-font-size: 13px; -fx-font-weight: bold; }
+.admin .nav {
+    -fx-background-color: transparent;
+    -fx-background-radius: 24;
+    -fx-padding: 12 14;
+    -fx-graphic-text-gap: 12;
+    -fx-alignment: center-left;
+    -fx-text-fill: white;
+    -fx-cursor: hand;
+}
+.admin .nav:hover, .admin .nav:focused { -fx-background-color: #405774; }
+.admin .nav:selected { -fx-background-color: #101A28; -fx-font-weight: bold; }
+.admin .nav:selected SVGPath { -fx-stroke: #FF7A7A; }

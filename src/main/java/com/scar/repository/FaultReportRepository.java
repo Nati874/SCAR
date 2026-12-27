@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface FaultReportRepository extends JpaRepository<FaultReport, Long> {
+    long countByStatus(FaultReportStatus status);
+
     List<FaultReport> findAllByStatusOrderByReportedAtAsc(FaultReportStatus status);
     List<FaultReport> findAllByStatusOrderByReportedAtDesc(FaultReportStatus status);
     List<FaultReport> findAllByOrderByReportedAtDesc();
