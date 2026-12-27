@@ -4,7 +4,7 @@
 
 - **Overall estimate:** approximately 70% by scope after reservation history/analytics, fault-report workflows, and local configuration hardening; this remains a qualitative estimate, not a measured metric.
 - **Current milestone:** Local backend services now cover rooms/labs, reservations, audit/history/analytics, and fault reports.
-- **Verification:** Full Maven test suite passes: 52 tests, 0 failures/errors. Targeted coverage includes local/test and legacy profile loading, fault-report authorization/lifecycle, reservation workflows, audit searches/analytics, and migrations.
+- **Verification baseline:** The full Maven suite previously passed 52 tests before the current login/password changes. The current environment has no Java or Maven executable, so the updated suite could not be run here.
 
 The database progress note tracks schema/configuration work, not the whole backend. The backend now has persisted identity and credentials, salted PBKDF2 password hashes, role checks, facility/reservation/fault-report services, and migration and service tests. Remaining gaps are JavaFX workflow integration, realistic concurrency/end-to-end verification, and final business-policy decisions. REST endpoints and HTTP authentication are out of scope for the selected local-only architecture.
 
@@ -15,7 +15,8 @@ The database progress note tracks schema/configuration work, not the whole backe
 - `AuthService` login/registration logic, password hashing, and persisted-role permission checks.
 - `FacilityService` operations and reservation overlap repository queries.
 - Automated migration, repository, service, and application-context tests.
-- JavaFX login integration: the login app starts a non-web Spring context, calls `AuthService.login` off the UI thread, distinguishes invalid credentials from backend failures, checks the instructor selection against the persisted role, and closes the Spring context when the app exits.
+- JavaFX login integration: the login app starts a non-web Spring context, calls `AuthService.login` off the UI thread, distinguishes invalid credentials from backend failures, displays the persisted role and its authorized actions, and closes the Spring context when the app exits.
+- Password management: signed-in users can change their password after verifying the current password; forgotten-password recovery requires an administrator to authenticate locally and set a temporary password. Both operations update only the PBKDF2 hash and clear supplied character arrays. No email/OTP recovery is configured for this local-only application.
 - V5 adds an optional instructor foreign key for laboratory rows only; facility services let admins assign/unassign instructors and let authorized users list or retrieve rooms.
 - `UserSession` retains the authenticated person in the local process, clears on application exit, and student/instructor roles now include the reservation permission.
 - `ReservationService` implements room/equipment booking, rescheduling, cancellation, check-in/check-out, own-reservation listing, and slot-based availability. It rechecks persisted roles, enforces owner/admin access, and locks resources while checking overlapping active bookings.
@@ -49,7 +50,7 @@ This assigns 9/15 commits (60%) to `nardiye` and 6/15 (40%) to `Nati874`. The sa
 
 ## Remaining roadmap
 
-1. Add post-login navigation and connect room, reservation, history, analytics, and fault-report operations to role-appropriate JavaFX screens.
+1. Connect room, reservation, history, analytics, and fault-report operations to role-appropriate JavaFX screens.
 2. Complete end-to-end and concurrency verification, including a real legacy-database backup-copy migration test.
 3. Confirm longer-term policy choices for reservation approvals, no-shows, utilization hours, and fault-report resolution responsibilities.
 
@@ -71,3 +72,4 @@ This assigns 9/15 commits (60%) to `nardiye` and 6/15 (40%) to `Nati874`. The sa
 - **2026-12-25 — Room and identity milestones:** Commits 1–3 add lab assignment; commits 4–6 add process-local session state and role permissions.
 - **2026-12-25 — Reservation and audit milestones:** Commits 7–9 add reservation workflows and availability checks; commits 10–12 add reservation audit history and analytics.
 - **2026-12-25 — Fault-report and configuration milestone:** Commits 13–15 add fault-report operations, local/test configuration, and progress/setup documentation. Full Maven suite passes with 52 tests. JavaFX navigation/screens remain separate follow-on work.
+- **2026-12-27 — Login authorization and password recovery:** Successful login now opens an authenticated landing screen based on the saved account type, lists permissions resolved from the persisted role, and provides sign-out. Added verified current-password changes and administrator-authenticated recovery through the login link; backend services continue to enforce each permission. Full test execution is pending because Java and Maven are unavailable in the current environment.
