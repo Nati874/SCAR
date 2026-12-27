@@ -2,6 +2,12 @@
 
 ## Status
 
+### Local campus fixture preparation, 27 December 2026
+
+Prepared a reproducible, personal-data-free campus generator in 	ools/prepare_sample_campus.py to populate data/sample-campus.json (gitignored) on top of the 106 local demo identities. The fixture covers one 4-floor Lecture Hall Building (24 lecture rooms), five 4-floor Lab Buildings (40 labs spanning Computing, Biology, Chemistry, Electronics, and Fabrication), 204 room-matched equipment and computer items, 16 lab-to-instructor assignments (leaving 4 unassigned instructors), 110 non-overlapping reservations across the past 3 weeks through the next 2 weeks, and 32 realistic fault reports.
+
+Run python tools/prepare_sample_campus.py from the project root to regenerate data/sample-campus.json. No names, IDs, emails, or database files are written to Git.
+
 ### Local sample preparation, 27 December 2026
 
 The local H2 file had no people, credentials or operational records to clear. An offline backup was verified against the original before loading. The workbook contained 241 distinct names. After excluding the six administrators by first and second name, a reproducible sample assigned 80 names to students and 20 to instructors. The supplied six administrators are separate. Emails, birth dates, student years and majors are fictitious.
