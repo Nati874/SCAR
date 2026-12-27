@@ -7,8 +7,12 @@ import com.scar.model.Person;
 import com.scar.model.Student;
 import com.scar.service.AuthenticationException;
 import com.scar.service.AuthService;
+import com.scar.service.FacilityService;
+import com.scar.service.FaultReportService;
+import com.scar.service.ReservationService;
 import com.scar.service.UserSession;
 import com.scar.ui.InstructorDashboard;
+import com.scar.ui.StudentDashboard;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -78,6 +82,9 @@ public final class Main {
         private ConfigurableApplicationContext applicationContext;
         private AuthService authService;
         private UserSession userSession;
+        private FacilityService facilityService;
+        private ReservationService reservationService;
+        private FaultReportService faultReportService;
         private Font uiBoldFont;
         private Stage primaryStage;
         private Image loginIllustration;
@@ -91,6 +98,9 @@ public final class Main {
                     .run();
             authService = applicationContext.getBean(AuthService.class);
             userSession = applicationContext.getBean(UserSession.class);
+            facilityService = applicationContext.getBean(FacilityService.class);
+            reservationService = applicationContext.getBean(ReservationService.class);
+            faultReportService = applicationContext.getBean(FaultReportService.class);
         }
 
         @Override
@@ -361,6 +371,22 @@ public final class Main {
                 primaryStage.setScene(new Scene(dashboard, 1220, 840));
                 primaryStage.setWidth(1220);
                 primaryStage.setHeight(840);
+                return;
+            }
+
+            if (person instanceof Student) {
+                StudentDashboard dashboard = new StudentDashboard(
+                        userSession,
+                        facilityService,
+                        reservationService,
+                        faultReportService,
+                        this::showLoginScreen);
+                primaryStage.setTitle("SCAR | Student Dashboard");
+                primaryStage.setMinWidth(900);
+                primaryStage.setMinHeight(680);
+                primaryStage.setScene(new Scene(dashboard, 1100, 810));
+                primaryStage.setWidth(1100);
+                primaryStage.setHeight(810);
                 return;
             }
 

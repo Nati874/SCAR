@@ -2,6 +2,7 @@ package com.scar.service;
 
 import com.scar.model.Admin;
 import com.scar.model.Computer;
+import com.scar.model.Equipment;
 import com.scar.model.Instructor;
 import com.scar.model.Laboratory;
 import com.scar.model.ResourceStatus;
@@ -137,5 +138,18 @@ class FacilityServiceTest {
         assertEquals(availableRooms, facilityService.getAvailableRooms(slot));
         verify(reservationRepository).existsRoomOverlap(
                 eq(null), anyCollection(), eq(slot.start()), eq(slot.end()));
+    }
+
+    @Test
+    void studentsCanReadTheEquipmentCatalogForFaultReports() {
+        Student student = new Student(
+                "Sample", null, "Student", null, "student@example.edu", "STU-CATALOG",
+                1, "Computing");
+        List<Equipment> equipment = List.of(
+                new Computer("Desktop", "Model X", true, null));
+        when(personRepository.findById("STU-CATALOG")).thenReturn(Optional.of(student));
+        when(equipmentRepository.findAll()).thenReturn(equipment);
+
+        assertEquals(equipment, facilityService.getEquipment(student));
     }
 }

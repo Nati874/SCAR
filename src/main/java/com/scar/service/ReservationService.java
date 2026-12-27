@@ -3,6 +3,7 @@ package com.scar.service;
 import com.scar.model.Action;
 import com.scar.model.Admin;
 import com.scar.model.Equipment;
+import com.scar.model.Laboratory;
 import com.scar.model.Person;
 import com.scar.model.Reservation;
 import com.scar.model.ReservationEventType;
@@ -144,6 +145,15 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
+    public List<ReservationSummary> getMyReservationSummaries(Person actor) {
+        Person requestingPerson = requireActor(actor, Action.VIEW_OWN_RESERVATIONS);
+        return reservationRepository.findAllByUserIdOrderByStartTimeDesc(
+                        requestingPerson.getUserID()).stream()
+                .map(this::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<Room> getAvailableRooms(Person actor, TimeSlot timeSlot) {
         requireActor(actor, Action.VIEW_AVAILABLE_ROOMS);
         TimeSlot slot = requireTimeSlot(timeSlot);
@@ -227,5 +237,44 @@ public class ReservationService {
         return reservationRepository.existsEquipmentOverlapExcluding(
                 reservation.getEquipment().getEquipmentId(), reservation.getReservationId(),
                 BLOCKING_STATUSES, timeSlot.start(), timeSlot.end());
+    }
+
+    private ReservationSummary toSummary(Reservation reservation) {
+        if (reservation.getRoom() != null) {
+            Room room = reservation.getRoom();
+            return new ReservationSummary(
+                    reservation.getReservationId(),
+                    room.getName(),
+                    room instanceof Laboratory ? "LABORATORY" : "ROOM",
+                    room.getBlock(),
+                    reservation.getStartTime(),
+                    reservation.getEndTime(),
+                    reservation.getStatus()
+            );
+        }
+
+        Equipment equipment = reservation.getEquipment();
+        String location = equipment.getRoom() == null
+                ? "Equipment"
+                : equipment.getRoom().getBlock();
+        return new ReservationSummary(
+                reservation.getReservationId(),
+                equipment.getName(),
+                equipment.getType(),
+                location,
+                reservation.getStartTime(),
+                reservation.getEndTime(),
+                reservation.getStatus()
+        );
+    }
+
+    public record ReservationSummary(
+            Long reservationId,
+            String resourceName,
+            String resourceType,
+            String location,
+            LocalDateTime startTime,
+            LocalDateTime endTime,
+            ReservationStatus status) {
     }
 }

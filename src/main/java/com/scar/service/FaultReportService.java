@@ -59,6 +59,15 @@ public class FaultReportService {
     }
 
     @Transactional(readOnly = true)
+    public List<FaultReportSummary> getMyReportSummaries(Person actor) {
+        Person reporter = requireActor(actor, Action.VIEW_OWN_FAULT_REPORTS);
+        return faultReportRepository.findAllByReporterIdOrderByReportedAtDesc(reporter.getUserID())
+                .stream()
+                .map(this::toSummary)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<FaultReport> getReports(Person actor, FaultReportStatus status) {
         requireActor(actor, Action.VIEW_FAULT_REPORTS);
         return status == null
@@ -97,5 +106,41 @@ public class FaultReportService {
             throw new SecurityException("You do not have permission to " + action.name().toLowerCase());
         }
         return persistedActor;
+    }
+
+    private FaultReportSummary toSummary(FaultReport report) {
+        if (report.getRoom() != null) {
+            Room room = report.getRoom();
+            return new FaultReportSummary(
+                    report.getReportId(),
+                    room.getName(),
+                    room.getBlock(),
+                    report.getDetails(),
+                    report.getReportedAt(),
+                    report.getStatus()
+            );
+        }
+
+        Equipment equipment = report.getEquipment();
+        String location = equipment.getRoom() == null
+                ? "Equipment"
+                : equipment.getRoom().getBlock();
+        return new FaultReportSummary(
+                report.getReportId(),
+                equipment.getName(),
+                location,
+                report.getDetails(),
+                report.getReportedAt(),
+                report.getStatus()
+        );
+    }
+
+    public record FaultReportSummary(
+            Long reportId,
+            String resourceName,
+            String location,
+            String details,
+            java.time.LocalDateTime reportedAt,
+            FaultReportStatus status) {
     }
 }

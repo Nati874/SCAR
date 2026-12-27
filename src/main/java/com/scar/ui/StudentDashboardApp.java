@@ -33,7 +33,8 @@ public final class StudentDashboardApp {
             Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
             double width = Math.min(SCREEN_WIDTH, screenBounds.getWidth() * AVAILABLE_SCREEN_RATIO);
             double height = Math.min(SCREEN_HEIGHT, screenBounds.getHeight() * AVAILABLE_SCREEN_RATIO);
-            Scene scene = new Scene(new StudentDashboard(), width, height);
+            String section = getParameters().getNamed().getOrDefault("section", "HOME");
+            Scene scene = new Scene(new StudentDashboard(section), width, height);
             primaryStage.setTitle("SCAR | Student Dashboard");
             primaryStage.setMinWidth(Math.min(900, width));
             primaryStage.setMinHeight(Math.min(680, height));
