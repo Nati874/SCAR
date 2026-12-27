@@ -2,6 +2,8 @@ package com.scar.ui;
 
 import com.scar.model.Admin;
 import com.scar.service.AdminCatalog;
+import com.scar.service.AdminAccounts;
+import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
 import com.scar.service.FaultReportService;
 import javafx.animation.*;
@@ -41,13 +43,15 @@ public final class AdminDashboard extends BorderPane {
     private boolean expanded = true;
 
     public AdminDashboard(Admin admin, AdminCatalog catalog, FacilityService facilities,
-                          FaultReportService faults, BiConsumer<Label, Button> changePassword,
+                          FaultReportService faults, AdminAccounts accounts, AuthService auth,
+                          BiConsumer<Label, Button> changePassword,
                           Runnable signOut) {
-        this(admin, catalog, facilities, faults, changePassword, signOut, "Overview", false);
+        this(admin, catalog, facilities, faults, accounts, auth, changePassword, signOut, "Overview", false);
     }
 
     AdminDashboard(Admin admin, AdminCatalog catalog, FacilityService facilities,
-                   FaultReportService faults, BiConsumer<Label, Button> changePassword,
+                   FaultReportService faults, AdminAccounts accounts, AuthService auth,
+                   BiConsumer<Label, Button> changePassword,
                    Runnable signOut, String section, boolean collapsed) {
         this.admin = admin;
         this.catalog = catalog;
@@ -68,6 +72,9 @@ public final class AdminDashboard extends BorderPane {
         link("Overview", "M2 2H9V9H2ZM13 2H20V9H13ZM2 13H9V20H2ZM13 13H20V20H13Z",
                 () -> load(() -> catalog.overview(admin, LocalDate.now()),
                         data -> display(AdminOverview.page(admin.getFirstName(), data))));
+        link("Users", "M8 2A4 4 0 1 0 8 10A4 4 0 1 0 8 2M1 20Q1 13 8 13T15 20M15 3Q22 6 15 10M16 13Q22 14 22 20",
+                () -> load(() -> accounts.directory(admin),
+                        users -> display(new AdminUsers(admin, accounts, auth, this, changePassword == null).page(users))));
         link("Rooms", "M2 20H21M5 20V3H17V20M13 12H14",
                 () -> load(() -> facilities.getRooms(admin),
                         rooms -> display(new AdminRooms(admin, facilities, this).page(rooms))));
@@ -200,18 +207,20 @@ public final class AdminDashboard extends BorderPane {
         run(fetch, render);
     }
 
+    void saved(String message) {
+        notice.setText(message);
+        reload.run();
+    }
+
     void save(Runnable operation, String message) {
         notice.setText("");
         run(() -> {
             operation.run();
             return message;
-        }, result -> {
-            notice.setText(result);
-            reload.run();
-        });
+        }, this::saved);
     }
 
-    private <T> void run(Supplier<T> operation, Consumer<T> success) {
+    <T> void run(Supplier<T> operation, Consumer<T> success) {
         Task<T> task = new Task<>() {
             @Override protected T call() { return operation.get(); }
         };
@@ -223,8 +232,12 @@ public final class AdminDashboard extends BorderPane {
         task.setOnFailed(event -> {
             setDisable(false);
             Throwable error = task.getException();
-            LoggerFactory.getLogger(AdminDashboard.class).warn("Admin operation failed", error);
-            notice.setText(error instanceof IllegalArgumentException || error instanceof IllegalStateException
+            if (!(error instanceof IllegalArgumentException || error instanceof SecurityException
+                    || error instanceof com.scar.service.AuthenticationException)) {
+                LoggerFactory.getLogger(AdminDashboard.class).warn("Admin operation failed", error);
+            }
+            notice.setText(error instanceof com.scar.service.AuthenticationException ? "Administrator password is incorrect."
+                    : error instanceof IllegalArgumentException || error instanceof IllegalStateException
                     || error instanceof SecurityException ? error.getMessage() : "Could not complete the request. Try again.");
             if (scroll.getContent() instanceof Label) {
                 scroll.setContent(action("Try again", () -> navigate(title.getText(), reload)));

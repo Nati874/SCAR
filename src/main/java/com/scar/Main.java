@@ -2,6 +2,8 @@ package com.scar;
 
 import com.scar.ui.AdminDashboard;
 import com.scar.service.AdminCatalog;
+import com.scar.service.AdminAccounts;
+import com.scar.service.PasswordChangeRequired;
 import com.scar.model.Admin;
 import com.scar.model.Instructor;
 import com.scar.model.Person;
@@ -347,7 +349,10 @@ public final class Main {
             });
             authenticationTask.setOnFailed(event -> {
                 Throwable failure = authenticationTask.getException();
-                if (failure instanceof AuthenticationException) {
+                if (failure instanceof PasswordChangeRequired) {
+                    passwordField.clear();
+                    firstLogin(email, password.toCharArray());
+                } else if (failure instanceof AuthenticationException) {
                     setFeedback(feedback, "Invalid email or password.", "#a63e38");
                 } else {
                     LOGGER.error("Login authentication failed", failure);
@@ -363,6 +368,73 @@ public final class Main {
             Thread authenticationThread = new Thread(authenticationTask, "scar-login-authentication");
             authenticationThread.setDaemon(true);
             authenticationThread.start();
+        }
+
+        private void firstLogin(String email, char[] temporary) {
+            Label heading = new Label("Choose your own password");
+            heading.setFont(Font.font(uiBoldFont.getName(), 28));
+            Label hint = new Label("Replace your temporary password to continue. Use 12 to 1024 characters.");
+            hint.setWrapText(true);
+            var next = passwordField("New password");
+            var confirm = passwordField("Confirm new password");
+            Label feedback = new Label();
+            feedback.setWrapText(true);
+            Button save = new Button("Save and sign in");
+            save.setDefaultButton(true);
+            save.getStyleClass().add("action");
+            Button cancel = new Button("Back to sign in");
+            cancel.getStyleClass().addAll("action", "secondary");
+            VBox card = new VBox(16, heading, hint, next, confirm, feedback, new HBox(12, save, cancel));
+            card.setMaxSize(490, VBox.USE_PREF_SIZE);
+            card.getStyleClass().addAll("instructor-page", "panel");
+            StackPane root = new StackPane(card);
+            root.setStyle("-fx-background-color: #F3F5F9;");
+            root.getStylesheets().add(getClass().getResource("/instructor-pages.css").toExternalForm());
+            cancel.setOnAction(event -> {
+                clearPasswords(temporary);
+                next.clear();
+                confirm.clear();
+                showLoginScreen();
+            });
+            save.setOnAction(event -> {
+                String replacement = next.getText();
+                if (replacement.isBlank() || replacement.length() < 12 || replacement.length() > 1024) {
+                    setFeedback(feedback, "Use 12 to 1024 characters.", "#a63e38");
+                    return;
+                }
+                if (!replacement.equals(confirm.getText())) {
+                    setFeedback(feedback, "The new passwords do not match.", "#a63e38");
+                    return;
+                }
+                if (replacement.contentEquals(java.nio.CharBuffer.wrap(temporary))) {
+                    setFeedback(feedback, "Choose a password different from the temporary one.", "#a63e38");
+                    return;
+                }
+                next.clear();
+                confirm.clear();
+                card.setDisable(true);
+                Task<Person> update = new Task<>() {
+                    @Override protected Person call() {
+                        authService.changePassword(email, temporary, replacement.toCharArray());
+                        return authService.login(email, replacement);
+                    }
+                };
+                update.setOnSucceeded(done -> {
+                    Person person = update.getValue();
+                    userSession.signIn(person);
+                    showAuthenticatedHome(person);
+                });
+                update.setOnFailed(failed -> {
+                    clearPasswords(temporary);
+                    card.setDisable(false);
+                    save.setDisable(true);
+                    setFeedback(feedback, "Could not complete sign-in. Return to sign in and try again.", "#a63e38");
+                });
+                Thread worker = new Thread(update, "scar-first-login");
+                worker.setDaemon(true);
+                worker.start();
+            });
+            primaryStage.setScene(new Scene(root, primaryStage.getScene().getWidth(), primaryStage.getScene().getHeight()));
         }
 
         private void showAuthenticatedHome(Person person) {
@@ -403,6 +475,7 @@ public final class Main {
             if (person instanceof Admin admin) {
                 AdminDashboard dashboard = new AdminDashboard(admin,
                         applicationContext.getBean(AdminCatalog.class), facilityService, faultReportService,
+                        applicationContext.getBean(AdminAccounts.class), authService,
                         (feedback, button) -> showChangePasswordDialog(admin, feedback, button),
                         () -> {
                             userSession.signOut();

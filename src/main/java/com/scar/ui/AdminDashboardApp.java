@@ -3,6 +3,8 @@ package com.scar.ui;
 import com.scar.ScarApplication;
 import com.scar.model.Admin;
 import com.scar.service.AdminCatalog;
+import com.scar.service.AdminAccounts;
+import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
 import com.scar.service.FaultReportService;
 import javafx.animation.PauseTransition;
@@ -61,6 +63,7 @@ public final class AdminDashboardApp {
             double height = Math.min(840, bounds.getHeight() * 0.9);
             var dashboard = new AdminDashboard(admin, context.getBean(AdminCatalog.class),
                     context.getBean(FacilityService.class), context.getBean(FaultReportService.class),
+                    context.getBean(AdminAccounts.class), context.getBean(AuthService.class),
                     null, Platform::exit, option("section", "Overview"),
                     getParameters().getRaw().contains("--collapsed"));
             var scene = new Scene(dashboard, width, height);
