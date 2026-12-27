@@ -67,6 +67,9 @@ public final class AdminDashboard extends BorderPane {
         link("Assignments", "M8 2A4 4 0 1 0 8 10A4 4 0 1 0 8 2M1 20Q1 13 8 13T15 20M18 7V15M14 11H22",
                 () -> load(() -> facilities.assignments(admin),
                         data -> display(AdminAssignments.page(data, admin, facilities, this))));
+        link("Equipment", "M1 3H21V16H1ZM11 16V20M6 20H16",
+                () -> load(() -> catalog.inventory(admin),
+                        data -> display(new AdminEquipment(admin, facilities, this).page(data))));
         link("Fault reports", "M11 2L21 20H1ZM11 8V13M11 15V17",
                 () -> load(() -> faults.getAdminReports(admin),
                         reports -> display(AdminReports.page(reports, admin, faults, this))));

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @Service
 public class AdminCatalog {
@@ -41,6 +42,24 @@ public class AdminCatalog {
                 reports.countByStatus(FaultReportStatus.IN_PROGRESS),
                 reports.countByStatus(FaultReportStatus.RESOLVED), bookings);
     }
+
+    @Transactional(readOnly = true)
+    public Inventory inventory(Admin actor) {
+        var labs = facilities.getRooms(actor).stream().filter(Laboratory.class::isInstance)
+                .map(room -> new Location(room.getRoomId(), room.getName(), room.getBlock())).toList();
+        var devices = facilities.getEquipment(actor).stream().map(e -> {
+            var room = e.getRoom();
+            return new Device(e.getEquipmentId(), e.getName(), e.getType(), e.getModel(),
+                    room == null ? "Unassigned" : room.getName() + " / " + room.getBlock(), e.getStatus());
+        }).toList();
+        return new Inventory(labs, devices);
+    }
+
+    public record Inventory(List<Location> labs, List<Device> devices) {}
+    public record Location(long id, String name, String block) {
+        @Override public String toString() { return name + " / " + block + " (#" + id + ")"; }
+    }
+    public record Device(long id, String name, String type, String model, String location, ResourceStatus status) {}
 
     public record Overview(long rooms, long available, long equipment, long maintenance,
                            long labs, long assigned, long pending, long inProgress, long resolved,
