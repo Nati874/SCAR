@@ -2,6 +2,12 @@
 
 ## Status
 
+### Local sample preparation, 27 December 2026
+
+The local H2 file had no people, credentials or operational records to clear. An offline backup was verified against the original before loading. The workbook contained 241 distinct names. After excluding the six administrators by first and second name, a reproducible sample assigned 80 names to students and 20 to instructors. The supplied six administrators are separate. Emails, birth dates, student years and majors are fictitious.
+
+Run `python tools/prepare_sample_people.py PATH_TO_XLSX` with the six tab-separated administrator ID and name pairs on standard input. The script reads column B, skips the header and writes a private local directory under `data/`. It refuses to overwrite an existing directory file. Never commit this file or the source workbook.
+
 - **Roadmap:** All 21 listed schema/configuration items are implemented and pushed; the latest implementation batch includes `1d70624`. The five earlier pending SQL tracker items are reconciled below.
 - **Estimated completion:** schema ~95%, configuration ~90%, combined ~93%. Scope-based estimates, not measured metrics; legacy database backup-copy verification remains.
 - **Verification:** Full Maven test suite passes: 52 tests, 0 failures/errors, using the available Java 21 runtime with Java 17 compilation. Java 27 is beyond the current Byte Buddy version's supported class-file level and fails Mockito setup in `ReservationServiceTest`.
