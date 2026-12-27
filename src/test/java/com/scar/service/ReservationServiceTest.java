@@ -138,6 +138,27 @@ class ReservationServiceTest {
         assertEquals(reservations, reservationService.getMyReservations(student));
     }
 
+    @Test
+    void reservationSummariesContainResourceDetailsForTheDashboard() {
+        Student student = student("STU-SUMMARY");
+        Laboratory room = new Laboratory("Computing Lab", "Block A");
+        Reservation reservation = new Reservation(student, room, null, slot());
+        ReflectionTestUtils.setField(reservation, "reservationId", 51L);
+        when(personRepository.findById("STU-SUMMARY")).thenReturn(Optional.of(student));
+        when(reservationRepository.findAllByUserIdOrderByStartTimeDesc("STU-SUMMARY"))
+                .thenReturn(List.of(reservation));
+
+        List<ReservationService.ReservationSummary> summaries =
+                reservationService.getMyReservationSummaries(student);
+
+        assertEquals(1, summaries.size());
+        assertEquals(51L, summaries.get(0).reservationId());
+        assertEquals("Computing Lab", summaries.get(0).resourceName());
+        assertEquals("LABORATORY", summaries.get(0).resourceType());
+        assertEquals("Block A", summaries.get(0).location());
+        assertEquals(slot().start(), summaries.get(0).startTime());
+    }
+
     private Student student(String userId) {
         return new Student("Sample", null, "Student", LocalDate.of(2000, 1, 1),
                 userId.toLowerCase() + "@example.edu", userId, 2, "Computing");

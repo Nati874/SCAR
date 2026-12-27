@@ -75,6 +75,12 @@ public class FacilityService {
     }
 
     @Transactional(readOnly = true)
+    public List<Equipment> getEquipment(Person actor) {
+        requirePermission(actor, Action.VIEW_AVAILABLE_ROOMS);
+        return equipmentRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
     public Room getRoom(Person actor, long roomId) {
         requirePermission(actor, Action.VIEW_AVAILABLE_ROOMS);
         return roomRepository.findById(roomId)

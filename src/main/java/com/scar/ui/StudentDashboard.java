@@ -1,5 +1,17 @@
 package com.scar.ui;
 
+import com.scar.model.Equipment;
+import com.scar.model.FaultReportStatus;
+import com.scar.model.Laboratory;
+import com.scar.model.Person;
+import com.scar.model.ReservationStatus;
+import com.scar.model.Room;
+import com.scar.model.Student;
+import com.scar.model.TimeSlot;
+import com.scar.service.FacilityService;
+import com.scar.service.FaultReportService;
+import com.scar.service.ReservationService;
+import com.scar.service.UserSession;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.ParallelTransition;
@@ -10,8 +22,11 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
@@ -36,16 +51,24 @@ import javafx.util.Duration;
 
 import java.io.InputStream;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class StudentDashboard extends BorderPane {
+    private static final Logger LOGGER = LoggerFactory.getLogger(StudentDashboard.class);
     private static final String NAVY = "#293748";
     private static final String CORAL = "#FF766B";
     private static final String BACKGROUND = "#F3F5F9";
@@ -60,6 +83,13 @@ public class StudentDashboard extends BorderPane {
     private final Map<Section, Button> navigationButtons = new EnumMap<>(Section.class);
     private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
     private final Label searchFeedback = new Label();
+    private final boolean backendConnected;
+    private final UserSession userSession;
+    private final FacilityService facilityService;
+    private final ReservationService reservationService;
+    private final FaultReportService faultReportService;
+    private final Person authenticatedUser;
+    private final Runnable onSignOut;
     private Label toolbarInitial;
     private final List<ReservationPreview> reservations = new ArrayList<>();
     private final List<FaultReportPreview> faultReports = new ArrayList<>();
@@ -69,7 +99,53 @@ public class StudentDashboard extends BorderPane {
     private ParallelTransition sectionTransition;
 
     public StudentDashboard() {
-        reservations.addAll(sampleReservations());
+        this("HOME");
+    }
+
+    StudentDashboard(String section) {
+        this(null, null, null, null, null, Section.valueOf(section.toUpperCase(Locale.ROOT)));
+    }
+
+    public StudentDashboard(
+            UserSession userSession,
+            FacilityService facilityService,
+            ReservationService reservationService,
+            FaultReportService faultReportService,
+            Runnable onSignOut) {
+        this(userSession, facilityService, reservationService, faultReportService, onSignOut, Section.HOME);
+    }
+
+    private StudentDashboard(
+            UserSession userSession, FacilityService facilityService,
+            ReservationService reservationService, FaultReportService faultReportService,
+            Runnable onSignOut, Section initialSection) {
+        boolean noBackendServices = userSession == null && facilityService == null
+                && reservationService == null && faultReportService == null && onSignOut == null;
+        boolean allBackendServices = userSession != null && facilityService != null
+                && reservationService != null && faultReportService != null && onSignOut != null;
+        if (!noBackendServices && !allBackendServices) {
+            throw new IllegalArgumentException("All authenticated dashboard services are required");
+        }
+        backendConnected = allBackendServices;
+        this.userSession = userSession;
+        this.facilityService = facilityService;
+        this.reservationService = reservationService;
+        this.faultReportService = faultReportService;
+        this.onSignOut = onSignOut;
+        authenticatedUser = backendConnected
+                ? userSession.currentUser().orElseThrow(
+                        () -> new SecurityException("A signed-in account is required"))
+                : null;
+        if (backendConnected) {
+            if (!(authenticatedUser instanceof Student)) {
+                throw new SecurityException("The student dashboard requires a student account");
+            }
+            previewDisplayName = authenticatedUser.getFirstName() + " "
+                    + authenticatedUser.getLastName();
+            previewEmail = authenticatedUser.getEmail();
+        } else {
+            reservations.addAll(sampleReservations());
+        }
         setStyle("-fx-background-color: " + NAVY + ";");
         setLeft(createSidebar());
         setCenter(content);
@@ -84,8 +160,9 @@ public class StudentDashboard extends BorderPane {
         pageScroll.setPannable(true);
         pageScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
         content.setCenter(pageScroll);
-        BorderPane.setMargin(pageScroll, new Insets(8, 34, 30, 34));
-        showSection(Section.HOME);
+        BorderPane.setMargin(pageScroll, new Insets(8, 28, 30, 28));
+        pageContent.setPadding(new Insets(0, 6, 12, 6));
+        showSection(initialSection);
     }
 
     private VBox createSidebar() {
@@ -198,7 +275,7 @@ public class StudentDashboard extends BorderPane {
                 previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT),
                 16, NAVY, true);
         StackPane avatar = new StackPane(new Circle(21, Color.WHITE), toolbarInitial);
-        avatar.setAccessibleText("Sample student profile");
+        avatar.setAccessibleText(backendConnected ? "Student profile" : "Sample student profile");
         addHoverAnimation(avatar, 1.08, 0, -2);
 
         Region spacer = new Region();
@@ -277,21 +354,30 @@ public class StudentDashboard extends BorderPane {
         Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
         Label description = styledLabel(section.description, 14, NAVY, false);
         Label notice = styledLabel(
-                "Closing this preview exits the dashboard. Authenticated session clearing is not connected.",
+                backendConnected
+                        ? "Signing out clears your local account session and returns to login."
+                        : "Closing this preview exits the dashboard. No account session is connected.",
                 13, MUTED, false);
         notice.setWrapText(true);
         StackPane icon = new StackPane(
                 new Circle(32, Color.web("#E8F0FB")),
                 createIcon(section.iconPath, Color.web(NAVY), section.strokedIcon));
-        icon.setAccessibleText("Sign-out preview");
+        icon.setAccessibleText("Sign out");
         addHoverAnimation(icon, 1.08, 0, -2);
 
-        Button close = createActionButton("Close dashboard", () -> {
+        Button close = createActionButton(backendConnected ? "Sign out" : "Close dashboard", () -> {
             setDisable(true);
             FadeTransition fade = new FadeTransition(Duration.millis(260), this);
             fade.setToValue(0);
             fade.setInterpolator(Interpolator.EASE_BOTH);
-            fade.setOnFinished(event -> Platform.exit());
+            fade.setOnFinished(event -> {
+                if (backendConnected) {
+                    userSession.signOut();
+                    onSignOut.run();
+                } else {
+                    Platform.exit();
+                }
+            });
             fade.play();
         });
         Button stay = createActionButton("Stay on dashboard", () -> showSection(Section.HOME));
@@ -310,6 +396,12 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createHomePage() {
+        Label dataFeedback = styledLabel("", 13, MUTED, false);
+        dataFeedback.setWrapText(true);
+        if (backendConnected) {
+            refreshReservations(dataFeedback);
+            refreshFaultReports(dataFeedback);
+        }
         Label greeting = styledLabel("Welcome, " + previewDisplayName, 25, Color.BLACK, true);
         Label subtitle = styledLabel(
                 "Book campus spaces and keep track of your reservations.", 14, NAVY, false);
@@ -325,7 +417,7 @@ public class StudentDashboard extends BorderPane {
         summaryRow.setAlignment(Pos.CENTER);
         VBox.setVgrow(summaryRow, Priority.ALWAYS);
 
-        VBox home = new VBox(14, welcome, featureRow, summaryRow);
+        VBox home = new VBox(14, welcome, featureRow, summaryRow, dataFeedback);
         home.setAlignment(Pos.TOP_LEFT);
         home.setFillWidth(true);
         return home;
@@ -375,12 +467,32 @@ public class StudentDashboard extends BorderPane {
 
     private VBox createUpcomingReservationCard() {
         Label heading = styledLabel("Upcoming reservation", 17, Color.WHITE, true);
-        Label sampleBadge = styledLabel("SAMPLE", 10, "#E4F0FF", true);
-        Label date = styledLabel("Dec 2, 2026", 20, NAVY, true);
-        Label time = styledLabel("2:00 PM - 3:00 PM", 14, NAVY, false);
-        Label location = styledLabel("Lecture Room 204", 13, NAVY, false);
-
-        VBox card = new VBox(9, heading, sampleBadge, date, time, location);
+        VBox card;
+        if (backendConnected) {
+            ReservationPreview next = reservations.stream()
+                    .filter(ReservationPreview::upcoming)
+                    .min(java.util.Comparator.comparing(ReservationPreview::date)
+                            .thenComparing(ReservationPreview::start))
+                    .orElse(null);
+            if (next == null) {
+                card = new VBox(9, heading,
+                        styledLabel("No upcoming reservations", 15, NAVY, true));
+            } else {
+                DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy");
+                DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a");
+                card = new VBox(9, heading,
+                        styledLabel(next.date().format(dateFormat), 20, NAVY, true),
+                        styledLabel(next.start().format(timeFormat) + " - "
+                                + next.end().format(timeFormat), 14, NAVY, false),
+                        styledLabel(next.location() + " · " + next.resource(), 13, NAVY, false));
+            }
+        } else {
+            Label sampleBadge = styledLabel("SAMPLE", 10, "#E4F0FF", true);
+            Label date = styledLabel("Dec 2, 2026", 20, NAVY, true);
+            Label time = styledLabel("2:00 PM - 3:00 PM", 14, NAVY, false);
+            Label location = styledLabel("Lecture Room 204", 13, NAVY, false);
+            card = new VBox(9, heading, sampleBadge, date, time, location);
+        }
         card.setAlignment(Pos.CENTER);
         card.setPadding(new Insets(18, 12, 16, 12));
         card.setPrefWidth(270);
@@ -396,10 +508,16 @@ public class StudentDashboard extends BorderPane {
 
     private VBox createStatusCard() {
         Label heading = styledLabel("Current status", 17, NAVY, true);
+        long upcoming = reservations.stream().filter(ReservationPreview::upcoming).count();
+        long openReports = faultReports.stream()
+                .filter(report -> "OPEN".equals(report.status())).count();
         VBox statusLines = new VBox(13,
-                createStatusLine("Reservations", "1 upcoming (sample)"),
-                createStatusLine("Fault reports", "None recorded"),
-                createStatusLine("Live data", "Waiting for backend integration")
+                createStatusLine("Reservations", backendConnected
+                        ? upcoming + " upcoming" : "1 upcoming (sample)"),
+                createStatusLine("Fault reports", backendConnected
+                        ? openReports + " open" : "None recorded"),
+                createStatusLine("Live data", backendConnected
+                        ? "Connected to local services" : "Waiting for backend integration")
         );
 
         VBox card = new VBox(16, heading, statusLines);
@@ -421,15 +539,35 @@ public class StudentDashboard extends BorderPane {
         return line;
     }
 
-    private VBox createReservePage(Section section) {
-        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
+    private HBox sectionHeader(Section section) {
+        String illustration = switch (section) {
+            case RESERVE -> "desktop-computer-pana";
+            case RESERVATIONS -> "instructor-time-management";
+            case REPORT_FAULT -> "instructor-maintenance";
+            case PROFILE -> "instructor-secure-data";
+            default -> throw new IllegalArgumentException("No banner for " + section);
+        };
+        ImageView art = imageView("/images/" + illustration + ".png", section.pageTitle);
+        art.setFitHeight(112);
+        art.setFitWidth(152);
         Label description = styledLabel(section.description, 14, NAVY, false);
-        Label sampleNotice = styledLabel(
-                "PREVIEW CATALOG - Reservations are kept in this dashboard session only.",
-                12, MUTED, true
-        );
-        sampleNotice.setWrapText(true);
+        description.setWrapText(true);
+        VBox copy = new VBox(7, styledLabel(section.pageTitle, 25, NAVY, true), description);
+        if (!backendConnected) {
+            copy.getChildren().add(styledLabel("Preview only  ·  Changes stay in this session", 12, MUTED, true));
+        }
+        copy.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(copy, Priority.ALWAYS);
+        HBox header = new HBox(14, copy, art);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setPadding(new Insets(4, 20, 4, 24));
+        header.setStyle("-fx-background-radius: 22; -fx-background-color: "
+                + (section == Section.RESERVE || section == Section.REPORT_FAULT
+                        ? "#FFE6E1" : "#E0EDFF") + ";");
+        return header;
+    }
 
+    private VBox createReservePage(Section section) {
         DatePicker datePicker = new DatePicker(LocalDate.now().plusDays(1));
         datePicker.setAccessibleText("Reservation date");
         datePicker.setStyle(inputStyle());
@@ -473,9 +611,12 @@ public class StudentDashboard extends BorderPane {
         Runnable refresh = () -> showReserveResources(
                 categoryFilter.getValue(), datePicker, startTime, endTime, feedback, resourceList);
         categoryFilter.setOnAction(event -> refresh.run());
+        datePicker.setOnAction(event -> refresh.run());
+        startTime.setOnAction(event -> refresh.run());
+        endTime.setOnAction(event -> refresh.run());
         refresh.run();
 
-        VBox page = new VBox(16, heading, description, sampleNotice, scheduleCard, resourceList);
+        VBox page = new VBox(16, sectionHeader(section), scheduleCard, resourceList);
         page.setAlignment(Pos.TOP_LEFT);
         page.setFillWidth(true);
         return page;
@@ -498,18 +639,71 @@ public class StudentDashboard extends BorderPane {
             ComboBox<String> endTime,
             Label feedback,
             VBox resourceList) {
-        List<ReservationResource> resources = sampleResources().stream()
-                .filter(resource -> "All resources".equals(category)
-                        || ("Rooms".equals(category) && !"Equipment".equals(resource.category()))
-                        || ("Equipment".equals(category) && "Equipment".equals(resource.category())))
-                .toList();
         resourceList.getChildren().clear();
+        List<ReservationResource> resources;
+        if (backendConnected) {
+            try {
+                if (datePicker.getValue() == null
+                        || startTime.getValue() == null || endTime.getValue() == null) {
+                    showFeedback(feedback, "Choose a date and both reservation times.", "#A63E38");
+                    return;
+                }
+                DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
+                LocalTime start = LocalTime.parse(startTime.getValue(), timeFormat);
+                LocalTime end = LocalTime.parse(endTime.getValue(), timeFormat);
+                if (!end.isAfter(start)) {
+                    showFeedback(feedback,
+                            "The end time must be later than the start time.", "#A63E38");
+                    return;
+                }
+                TimeSlot timeSlot = new TimeSlot(
+                        LocalDateTime.of(datePicker.getValue(), start),
+                        LocalDateTime.of(datePicker.getValue(), end));
+                resources = new ArrayList<>();
+                if (!"Equipment".equals(category)) {
+                    reservationService.getAvailableRooms(authenticatedUser, timeSlot).stream()
+                            .map(room -> new ReservationResource(
+                                    room.getRoomId(), room.getName(),
+                                    room instanceof Laboratory ? "Computer lab" : "Classroom",
+                                    room.getBlock(), 0, false))
+                            .forEach(resources::add);
+                }
+                if (!"Rooms".equals(category)) {
+                    reservationService.getAvailableEquipment(authenticatedUser, timeSlot).stream()
+                            .map(equipment -> new ReservationResource(
+                                    equipment.getEquipmentId(), equipment.getName(),
+                                    equipment.getType(), "Equipment",
+                                    0, true))
+                            .forEach(resources::add);
+                }
+            } catch (RuntimeException failure) {
+                showServiceError(feedback, "Could not load available resources", failure);
+                return;
+            }
+        } else {
+            resources = sampleResources().stream()
+                    .filter(resource -> "All resources".equals(category)
+                            || ("Rooms".equals(category) && !resource.equipment())
+                            || ("Equipment".equals(category) && resource.equipment()))
+                    .toList();
+        }
+
+        if (resources.isEmpty()) {
+            Label emptyState = styledLabel(
+                    backendConnected
+                            ? "No resources are available for this time."
+                            : "No resources match this category.",
+                    13, MUTED, false);
+            emptyState.setWrapText(true);
+            resourceList.getChildren().add(emptyState);
+            return;
+        }
 
         for (ReservationResource resource : resources) {
             Label title = styledLabel(resource.name(), 16, NAVY, true);
             Label metadata = styledLabel(
                     resource.category() + "  ·  " + resource.location()
-                            + "  ·  Capacity " + resource.capacity(),
+                            + (resource.capacity() > 0 ? "  ·  Capacity " + resource.capacity() : ""),
                     12, MUTED, false);
             Label availability = styledLabel("Available", 12, "#27866B", true);
             VBox details = new VBox(6, title, metadata, availability);
@@ -534,7 +728,7 @@ public class StudentDashboard extends BorderPane {
             Label feedback) {
         LocalDate date = datePicker.getValue();
         if (date == null || !date.isAfter(LocalDate.now())) {
-            showFeedback(feedback, "Choose a future date for this preview reservation.", "#A63E38");
+            showFeedback(feedback, "Choose a future date for this reservation.", "#A63E38");
             return;
         }
         if (startTime.getValue() == null || endTime.getValue() == null) {
@@ -547,6 +741,24 @@ public class StudentDashboard extends BorderPane {
         LocalTime end = LocalTime.parse(endTime.getValue(), timeFormat);
         if (!end.isAfter(start)) {
             showFeedback(feedback, "The end time must be later than the start time.", "#A63E38");
+            return;
+        }
+
+        if (backendConnected) {
+            try {
+                TimeSlot timeSlot = new TimeSlot(
+                        LocalDateTime.of(date, start), LocalDateTime.of(date, end));
+                if (resource.equipment()) {
+                    reservationService.reserveEquipment(
+                            authenticatedUser, resource.id(), timeSlot);
+                } else {
+                    reservationService.reserveRoom(authenticatedUser, resource.id(), timeSlot);
+                }
+                refreshReservations(feedback);
+                showFeedback(feedback, "Reservation saved to your account.", "#27866B");
+            } catch (RuntimeException failure) {
+                showServiceError(feedback, "Could not save reservation", failure);
+            }
             return;
         }
 
@@ -569,12 +781,80 @@ public class StudentDashboard extends BorderPane {
         fade.play();
     }
 
+    private void refreshReservations(Label feedback) {
+        try {
+            List<ReservationService.ReservationSummary> summaries =
+                    reservationService.getMyReservationSummaries(authenticatedUser);
+            reservations.clear();
+            summaries.stream().map(this::toReservationPreview).forEach(reservations::add);
+        } catch (RuntimeException failure) {
+            showServiceError(feedback, "Could not load reservations", failure);
+        }
+    }
+
+    private ReservationPreview toReservationPreview(
+            ReservationService.ReservationSummary summary) {
+        String status = summary.status().name().replace('_', ' ');
+        String statusColor = switch (summary.status()) {
+            case RESERVED -> "#2865B1";
+            case CHECKED_IN, CHECKED_OUT -> "#27866B";
+            case CANCELLED -> "#A45B61";
+        };
+        String statusBackground = switch (summary.status()) {
+            case RESERVED -> "#E8F0FB";
+            case CHECKED_IN, CHECKED_OUT -> "#E8F5F0";
+            case CANCELLED -> "#F8EDEE";
+        };
+        return new ReservationPreview(
+                summary.resourceName(),
+                summary.resourceType(),
+                summary.location(),
+                summary.startTime().toLocalDate(),
+                summary.startTime().toLocalTime(),
+                summary.endTime().toLocalTime(),
+                status,
+                statusColor,
+                statusBackground
+        );
+    }
+
+    private void refreshFaultReports(Label feedback) {
+        try {
+            List<FaultReportService.FaultReportSummary> summaries =
+                    faultReportService.getMyReportSummaries(authenticatedUser);
+            faultReports.clear();
+            summaries.stream().map(summary -> new FaultReportPreview(
+                    summary.resourceName() + " · " + summary.location(),
+                    summary.details(),
+                    summary.reportedAt().toLocalDate(),
+                    summary.status().name().replace('_', ' ')
+            )).forEach(faultReports::add);
+        } catch (RuntimeException failure) {
+            showServiceError(feedback, "Could not load fault reports", failure);
+        }
+    }
+
+    private void showServiceError(Label feedback, String operation, RuntimeException failure) {
+        if (failure instanceof SecurityException
+                || failure instanceof IllegalArgumentException
+                || failure instanceof IllegalStateException) {
+            showFeedback(feedback, failure.getMessage(), "#A63E38");
+        } else {
+            LOGGER.error(operation, failure);
+            showFeedback(feedback, operation + ". Please try again.", "#A63E38");
+        }
+    }
+
     private List<ReservationResource> sampleResources() {
         return List.of(
-                new ReservationResource("Lecture Room 204", "Classroom", "Main Building", 48),
-                new ReservationResource("Computer Lab 3", "Computer lab", "Science Building", 30),
-                new ReservationResource("Study Room 12", "Study room", "Library", 8),
-                new ReservationResource("Projector 08", "Equipment", "Media Center", 1)
+                new ReservationResource(
+                        null, "Lecture Room 204", "Classroom", "Main Building", 48, false),
+                new ReservationResource(
+                        null, "Computer Lab 3", "Computer lab", "Science Building", 30, false),
+                new ReservationResource(
+                        null, "Study Room 12", "Study room", "Library", 8, false),
+                new ReservationResource(
+                        null, "Projector 08", "Equipment", "Media Center", 1, true)
         );
     }
 
@@ -587,33 +867,46 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createFaultReportPage(Section section) {
-        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
-        Label description = styledLabel(section.description, 14, NAVY, false);
-        Label sampleNotice = styledLabel(
-                "PREVIEW REPORTING - Submissions are not sent to facilities staff.",
-                12, MUTED, true
-        );
-        sampleNotice.setWrapText(true);
-
         ComboBox<String> resourceType = new ComboBox<>();
         resourceType.getItems().setAll("Room", "Equipment");
         resourceType.getSelectionModel().selectFirst();
         resourceType.setAccessibleText("Fault location type");
         resourceType.setStyle(inputStyle());
-        ComboBox<String> resource = new ComboBox<>();
+        ComboBox<ReportResource> resource = new ComboBox<>();
         resource.setAccessibleText("Room or equipment with the fault");
         resource.setStyle(inputStyle());
+        Label feedback = styledLabel("", 13, MUTED, false);
+        feedback.setWrapText(true);
         Runnable updateResources = () -> {
-            if ("Equipment".equals(resourceType.getValue())) {
-                resource.getItems().setAll("Projector 08");
-            } else {
-                resource.getItems().setAll(
-                        "Lecture Room 204", "Computer Lab 3", "Study Room 12");
+            resource.getItems().clear();
+            try {
+                if (backendConnected && "Equipment".equals(resourceType.getValue())) {
+                    facilityService.getEquipment(authenticatedUser).stream()
+                            .map(equipment -> new ReportResource(
+                                    equipment.getEquipmentId(), equipment.getName(), true))
+                            .forEach(resource.getItems()::add);
+                } else if (backendConnected) {
+                    facilityService.getRooms(authenticatedUser).stream()
+                            .map(room -> new ReportResource(
+                                    room.getRoomId(), room.getName(), false))
+                            .forEach(resource.getItems()::add);
+                } else if ("Equipment".equals(resourceType.getValue())) {
+                    resource.getItems().add(new ReportResource(null, "Projector 08", true));
+                } else {
+                    resource.getItems().setAll(
+                            new ReportResource(null, "Lecture Room 204", false),
+                            new ReportResource(null, "Computer Lab 3", false),
+                            new ReportResource(null, "Study Room 12", false));
+                }
+                resource.getSelectionModel().selectFirst();
+                if (backendConnected && resource.getItems().isEmpty()) {
+                    showFeedback(feedback, "No matching facilities are available.", MUTED);
+                }
+            } catch (RuntimeException failure) {
+                showServiceError(feedback, "Could not load facilities", failure);
             }
-            resource.getSelectionModel().selectFirst();
         };
         resourceType.setOnAction(event -> updateResources.run());
-        updateResources.run();
 
         TextArea details = new TextArea();
         details.setPromptText("Describe the issue and where it is happening.");
@@ -622,8 +915,7 @@ public class StudentDashboard extends BorderPane {
         details.setPrefRowCount(5);
         details.setStyle(inputStyle());
 
-        Label feedback = styledLabel("", 13, MUTED, false);
-        feedback.setWrapText(true);
+        updateResources.run();
         VBox reportHistory = new VBox(10);
         updateFaultReportHistory(reportHistory);
         VBox form = new VBox(12,
@@ -639,10 +931,11 @@ public class StudentDashboard extends BorderPane {
         addHoverAnimation(form, 1.004, 0, -1);
 
         VBox page = new VBox(16,
-                heading, description, sampleNotice,
+                sectionHeader(section),
                 styledLabel("Report details", 17, NAVY, true),
                 form,
-                styledLabel("Reports in this session", 17, NAVY, true),
+                styledLabel(backendConnected ? "My Reports" : "Reports in this session",
+                        17, NAVY, true),
                 reportHistory);
         page.setAlignment(Pos.TOP_LEFT);
         page.setFillWidth(true);
@@ -651,12 +944,13 @@ public class StudentDashboard extends BorderPane {
 
     private void submitFaultReport(
             ComboBox<String> resourceType,
-            ComboBox<String> resource,
+            ComboBox<ReportResource> resource,
             TextArea details,
             Label feedback,
             VBox reportHistory) {
         String reportDetails = details.getText().trim();
-        if (resource.getValue() == null) {
+        ReportResource selectedResource = resource.getValue();
+        if (selectedResource == null) {
             showFeedback(feedback, "Choose the room or equipment with the issue.", "#A63E38");
             return;
         }
@@ -666,8 +960,27 @@ public class StudentDashboard extends BorderPane {
             return;
         }
 
+        if (backendConnected) {
+            try {
+                if (selectedResource.equipment()) {
+                    faultReportService.reportEquipmentFault(
+                            authenticatedUser, selectedResource.id(), reportDetails);
+                } else {
+                    faultReportService.reportRoomFault(
+                            authenticatedUser, selectedResource.id(), reportDetails);
+                }
+                refreshFaultReports(feedback);
+                details.clear();
+                updateFaultReportHistory(reportHistory);
+                showFeedback(feedback, "Fault report submitted.", "#27866B");
+            } catch (RuntimeException failure) {
+                showServiceError(feedback, "Could not submit fault report", failure);
+            }
+            return;
+        }
+
         faultReports.add(new FaultReportPreview(
-                resourceType.getValue() + ": " + resource.getValue(),
+                resourceType.getValue() + ": " + selectedResource.label(),
                 reportDetails, LocalDate.now(), "SUBMITTED"));
         details.clear();
         updateFaultReportHistory(reportHistory);
@@ -680,7 +993,10 @@ public class StudentDashboard extends BorderPane {
         reportHistory.getChildren().clear();
         if (faultReports.isEmpty()) {
             Label emptyState = styledLabel(
-                    "No fault reports have been added in this session.", 13, MUTED, false);
+                    backendConnected
+                            ? "No fault reports yet."
+                            : "No fault reports have been added in this session.",
+                    13, MUTED, false);
             emptyState.setPadding(new Insets(18));
             emptyState.setStyle(CARD_STYLE);
             reportHistory.getChildren().add(emptyState);
@@ -705,14 +1021,6 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createProfilePage(Section section) {
-        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
-        Label description = styledLabel(section.description, 14, NAVY, false);
-        Label sampleNotice = styledLabel(
-                "SAMPLE PROFILE - Account details are not loaded or saved.",
-                12, MUTED, true
-        );
-        sampleNotice.setWrapText(true);
-
         Label initial = styledLabel(
                 previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT),
                 22, NAVY, true);
@@ -747,7 +1055,7 @@ public class StudentDashboard extends BorderPane {
         profileCard.setStyle(CARD_STYLE);
         addHoverAnimation(profileCard, 1.004, 0, -1);
 
-        VBox page = new VBox(16, heading, description, sampleNotice, profileCard);
+        VBox page = new VBox(16, sectionHeader(section), profileCard);
         page.setAlignment(Pos.TOP_LEFT);
         page.setFillWidth(true);
         return page;
@@ -780,14 +1088,6 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createReservationsPage(Section section) {
-        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
-        Label description = styledLabel(section.description, 14, NAVY, false);
-        Label sampleNotice = styledLabel(
-                "SAMPLE DATA - Reservations are not connected to the backend yet.",
-                12, MUTED, true
-        );
-        sampleNotice.setWrapText(true);
-
         long upcomingCount = reservations.stream().filter(ReservationPreview::upcoming).count();
         long completedCount = reservations.stream()
                 .filter(reservation -> "CHECKED OUT".equals(reservation.status())).count();
@@ -821,7 +1121,7 @@ public class StudentDashboard extends BorderPane {
         }
         showReservations(reservations, "All", reservationList);
 
-        VBox page = new VBox(16, heading, description, sampleNotice, summary, filterBar, reservationList);
+        VBox page = new VBox(16, sectionHeader(section), summary, filterBar, reservationList);
         page.setAlignment(Pos.TOP_LEFT);
         page.setFillWidth(true);
         return page;
@@ -935,7 +1235,19 @@ public class StudentDashboard extends BorderPane {
     }
 
     private record ReservationResource(
-            String name, String category, String location, int capacity) {
+            Long id,
+            String name,
+            String category,
+            String location,
+            int capacity,
+            boolean equipment) {
+    }
+
+    private record ReportResource(Long id, String label, boolean equipment) {
+        @Override
+        public String toString() {
+            return label;
+        }
     }
 
     private record FaultReportPreview(
@@ -1065,7 +1377,7 @@ public class StudentDashboard extends BorderPane {
         RESERVE("Reserve",
                 "M4 4H18V19H2V4H6 M7 2V6 M14 2V6 M3 8H17 M7 10V12 M12 10V12 M7 14V16 M12 14V16",
                 true, "Reserve a space",
-                "Browse classroom and equipment reservations."),
+                "Choose a time to see available rooms and equipment."),
         RESERVATIONS("My Reservations", "M4 2H17V19H4Z M7 6H14 M7 10H14 M7 14H12", true,
                 "My reservations", "Review your upcoming and previous reservations."),
         REPORT_FAULT("Report Fault", "M10 1A9 9 0 1 0 10 19A9 9 0 1 0 10 1 M10 5V11 M10 14V15",
@@ -1073,9 +1385,9 @@ public class StudentDashboard extends BorderPane {
                 "Report a fault", "Tell the facilities team about an issue with a room or asset."),
         PROFILE("Profile", "M10 2A4 4 0 1 0 10 10A4 4 0 1 0 10 2 M2 19C2 14 5 12 10 12C15 12 18 14 18 19Z",
                 false,
-                "Student profile", "View the student profile used for campus reservations."),
+                "Student profile", "Manage your contact details and account security."),
         LOG_OUT("Log out", "M3 3H11 M3 3V19 M3 19H11 M11 7L17 11L11 15 M17 11H8", true,
-                "Log out", "Close this dashboard preview; authenticated session clearing is not connected.");
+                "Log out", "Are you ready to leave your dashboard?");
 
         private final String label;
         private final String iconPath;

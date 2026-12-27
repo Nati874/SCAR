@@ -83,6 +83,25 @@ class FaultReportServiceTest {
     }
 
     @Test
+    void reportSummariesContainResourceDetailsForTheDashboard() {
+        Student student = student("STU-FAULT-SUMMARY");
+        Laboratory room = new Laboratory("Computing lab", "Block A");
+        FaultReport report = new FaultReport(student, room, null, "Broken monitor cable");
+        when(personRepository.findById(student.getUserID())).thenReturn(Optional.of(student));
+        when(faultReportRepository.findAllByReporterIdOrderByReportedAtDesc(student.getUserID()))
+                .thenReturn(List.of(report));
+
+        List<FaultReportService.FaultReportSummary> summaries =
+                faultReportService.getMyReportSummaries(student);
+
+        assertEquals(1, summaries.size());
+        assertEquals("Computing lab", summaries.get(0).resourceName());
+        assertEquals("Block A", summaries.get(0).location());
+        assertEquals("Broken monitor cable", summaries.get(0).details());
+        assertEquals(FaultReportStatus.OPEN, summaries.get(0).status());
+    }
+
+    @Test
     void studentsCannotReadAllReportsOrManageReportStatus() {
         Student student = student("STU-FAULT-2");
         when(personRepository.findById(student.getUserID())).thenReturn(Optional.of(student));
