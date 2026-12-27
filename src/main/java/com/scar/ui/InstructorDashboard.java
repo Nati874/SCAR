@@ -12,6 +12,7 @@ import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import com.scar.model.Instructor;
 import com.scar.service.AuthService;
+import com.scar.service.ReservationService;
 import com.scar.service.FaultReportService;
 import com.scar.service.InstructorCatalog;
 import javafx.beans.property.DoubleProperty;
@@ -61,10 +62,6 @@ public final class InstructorDashboard extends BorderPane {
     private static final double SIDEBAR_EXPANDED_WIDTH = 224;
     private static final double SIDEBAR_COLLAPSED_WIDTH = 78;
     private static final Duration SIDEBAR_ANIMATION_DURATION = Duration.millis(280);
-    private static final String CARD_STYLE =
-            "-fx-background-color: white; -fx-background-radius: 20;"
-                    + "-fx-effect: dropshadow(gaussian, rgba(42,55,72,0.08), 16, 0, 0, 5);";
-
     private final String instructorName;
     private final Runnable signOutAction;
     private final BorderPane mainPanel = new BorderPane();
@@ -92,13 +89,14 @@ public final class InstructorDashboard extends BorderPane {
     private ParallelTransition sectionTransition;
 
     public InstructorDashboard(String instructorName, Runnable signOutAction) {
-        this(instructorName, signOutAction, new InstructorPages(null, null, null, null));
+        this(instructorName, signOutAction, new InstructorPages(null, null, null, null, null));
     }
 
     public InstructorDashboard(Instructor actor, InstructorCatalog catalog, AuthService auth,
-                               FaultReportService faults, Runnable signOutAction) {
+                               FaultReportService faults, ReservationService reservations,
+                               Runnable signOutAction) {
         this(actor.getFirstName() + " " + actor.getLastName(), signOutAction,
-                new InstructorPages(actor, catalog, auth, faults));
+                new InstructorPages(actor, catalog, auth, faults, reservations));
     }
 
     private InstructorDashboard(String instructorName, Runnable signOutAction, InstructorPages pages) {
@@ -445,7 +443,9 @@ public final class InstructorDashboard extends BorderPane {
             case REPORT_FAULT -> pages.reportFault(() -> showSection(Section.ISSUE_HISTORY, true));
             case ISSUE_HISTORY -> pages.history();
             case SETTINGS -> pages.settings(instructorName);
-            default -> createSectionPlaceholder(section);
+            case RESERVATION -> pages.booking(() -> showSection(Section.MY_RESERVE, true));
+            case MY_RESERVE -> pages.myReservations();
+            case SIGN_OUT -> throw new IllegalArgumentException("Sign out is not a page");
         };
         ScrollPane scroll = new ScrollPane(page);
         scroll.setFitToWidth(true);
@@ -620,39 +620,6 @@ public final class InstructorDashboard extends BorderPane {
         transition.play();
     }
 
-    private VBox createSectionPlaceholder(Section section) {
-        Label heading = label(section.label, 30, Color.web(INK), true);
-        Label badge = label("SECTION COMING NEXT", 10, Color.web(CORAL), true);
-        badge.setPadding(new Insets(4, 10, 4, 10));
-        badge.setStyle("-fx-background-color: #FFF0F0; -fx-background-radius: 999;");
-
-        Label copy = label(section.placeholderText, 14.5, Color.web(MUTED), false);
-        copy.setWrapText(true);
-        copy.setMaxWidth(480);
-        copy.setLineSpacing(4);
-
-        Button back = createNavyButton("Back to Home", 200, 44);
-        back.setOnAction(event -> showSection(Section.HOME, true));
-
-        VBox text = new VBox(12, badge, heading, copy, back);
-        text.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(text, Priority.ALWAYS);
-
-        ImageView illustration = image(section.previewImage, section.label + " preview illustration");
-        illustration.setFitWidth(230);
-        illustration.setFitHeight(210);
-        illustration.setPreserveRatio(true);
-
-        HBox card = new HBox(28, text, illustration);
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setPadding(new Insets(32));
-        card.setStyle(CARD_STYLE);
-
-        VBox wrapper = new VBox(card);
-        wrapper.setPadding(new Insets(24, 0, 12, 0));
-        return wrapper;
-    }
-
     private ImageView image(String resourcePath, String description) {
         try (InputStream stream = InstructorDashboard.class.getResourceAsStream(resourcePath)) {
             if (stream == null) {
@@ -726,79 +693,57 @@ public final class InstructorDashboard extends BorderPane {
                 "Home",
                 true,
                 true,
-                "M12 3L3 10.5V21h6v-6h6v6h6V10.5z",
-                "/images/instructor-secure-data.png",
-                "Dashboard home overview."),
+                "M12 3L3 10.5V21h6v-6h6v6h6V10.5z"),
         REPORT_FAULT(
                 "Report Fault",
                 true,
                 false,
-                "M4 4h16v12H4zM8 12V9M12 12V7M16 12v-2M8 20l4-4 4 4",
-                "/images/instructor-maintenance.png",
-                "Report broken classroom or lab equipment directly to maintenance. This section will be built next."),
+                "M4 4h16v12H4zM8 12V9M12 12V7M16 12v-2M8 20l4-4 4 4"),
         ISSUE_HISTORY(
                 "Issue History",
                 true,
                 false,
-                "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2",
-                "/images/instructor-maintenance.png",
-                "Track submitted fault reports and their resolution status over time. This section will be built next."),
+                "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"),
         RESERVATION(
                 "Reservation",
                 true,
                 false,
-                "M4 5h16v15H4zM8 3v4M16 3v4M4 10h16M9 14h2M13 14h2",
-                "/images/instructor-time-management.png",
-                "Browse available rooms and lab sessions to schedule new reservations. This section will be built next."),
+                "M4 5h16v15H4zM8 3v4M16 3v4M4 10h16M9 14h2M13 14h2"),
         MY_RESERVE(
                 "My reserve",
                 true,
                 true,
-                "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10c4.4 0 8 2.2 8 5v1H4v-1c0-2.8 3.6-5 8-5z",
-                "/images/instructor-time-management.png",
-                "View and manage your upcoming and past reservations. This section will be built next."),
+                "M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 10c4.4 0 8 2.2 8 5v1H4v-1c0-2.8 3.6-5 8-5z"),
         MY_ROOM(
                 "My room",
                 true,
                 false,
-                "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9",
-                "/images/instructor-chemistry-lab.png",
-                "Inspect your assigned rooms and check the condition of available lab equipment. This section will be built next."),
+                "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12L4 7.5M12 12v9"),
         SETTINGS(
                 "Settings",
                 false,
                 false,
-                "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
-                "/images/instructor-secure-data.png",
-                "Manage your instructor account preferences and notifications. This section will be built next."),
+                "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"),
         SIGN_OUT(
                 "Sign out",
                 false,
                 false,
-                "M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9",
-                "/images/instructor-secure-data.png",
-                "Sign out of the instructor portal.");
+                "M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9");
 
         private final String label;
         private final boolean showInSidebar;
         private final boolean filledIcon;
         private final String iconPath;
-        private final String previewImage;
-        private final String placeholderText;
 
         Section(
                 String label,
                 boolean showInSidebar,
                 boolean filledIcon,
-                String iconPath,
-                String previewImage,
-                String placeholderText) {
+                String iconPath) {
             this.label = label;
             this.showInSidebar = showInSidebar;
             this.filledIcon = filledIcon;
             this.iconPath = iconPath;
-            this.previewImage = previewImage;
-            this.placeholderText = placeholderText;
         }
     }
 }

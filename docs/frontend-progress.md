@@ -47,13 +47,15 @@ Run `mvn "-Dtest=StudentDashboardIT" test` on a graphical desktop with Java 21. 
 
 For design review, launch `StudentDashboardApp` with `--section=home`, `--section=reserve`, `--section=reservations`, `--section=report_fault`, `--section=profile` or `--section=log_out`. Add `--screenshot target/student.png` to capture the selected view. This preview uses session-only data. Use the normal login for persisted changes and password controls.
 
-## Instructor dashboard home
+## Instructor dashboard
 
 - Instructor sign-in opens the role-specific home screen aligned with the `Instructor.pdf` layout: `#2A3748` outer background, `#F3F5F9` rounded main panel, `#FF7A7A` action cards, `Bodoni Moda` wordmark, and explicit `Glacial Indifference` regular/bold faces.
 - The sidebar smoothly animates between expanded and collapsed states (width, label fade, and rotating chevron in the white circular toggle button) and lists `Home`, `Report Fault`, `Issue History`, `Reservation`, `My reserve`, `My room`, and `Sign out`.
 - The top-right toolbar provides an underlined search input (press Enter to search facilities), a settings icon button, and a circular initials avatar.
 - The home screen includes the greeting hero (`Welcome <firstName>!`, subtitle, copy, and `Go to Room` button) with `instructor-secure-data.png`, plus three coral feature cards (`Check Equipments`, `Schedule`, `Report`) backed by `instructor-chemistry-lab.png`, `instructor-time-management.png`, and `instructor-maintenance.png`.
 - My room shows assigned laboratories and their equipment. Settings shows account details and verifies the current password before changes.
+- Reservation checks room, laboratory or equipment availability for a future same-day interval. My reserve filters by status and permits rescheduling, confirmed cancellation, check-in and check-out according to the saved state. The reservation service enforces ownership and conflicts.
+- Report Fault submits room or equipment issues. Issue History filters the instructor's reports by maintenance status. Administration and utilization reports remain admin-only.
 - `InstructorDashboardApp` supports `--name`, `--section`, `--collapsed`, and `--screenshot` preview flags for visual verification.
 
 ## Front-end roadmap
@@ -88,3 +90,4 @@ For design review, launch `StudentDashboardApp` with `--section=home`, `--sectio
 - **2026-12-27:** Added the original PNGs to `src/main/resources/images`. Reserve uses `Laboratory-rafiki.png`, My Reservations uses `Studying-rafiki.png` and Profile uses `Studying-bro.png`. JavaFX loads the header images at twice their display width and preserves their proportions. Confirmed all three layouts at 900 × 680 and reran `StudentDashboardIT` successfully on Java 21. Home keeps its classroom illustration.
 - **2026-12-27:** Passed the signed-in instructor to the dashboard. Added a read-only catalog projection to resolve lab assignments and equipment locations inside a transaction. Connected My room, facility filters, toolbar search and Settings with password confirmation, background loading, validation and error feedback. Preview uses labeled sample data with saving disabled. Compiled in an isolated Java 21 build against committed student sources while concurrent student edits were in progress.
 - **2026-12-27:** Connected instructor Report Fault to persisted room and equipment choices. Added required selection and 1?2000 character validation, saved report ID feedback, and Issue History with personal report details, dates and status filters. Added read-only sample history. Compiled with Java 21 and checked the JavaFX fault form screenshot at 1152 ? 606.
+- **2026-12-27:** Replaced the last instructor placeholders with scheduling and personal booking cards. Added strict 24-hour time validation, automatic invalidation of stale choices, availability lookup with location details, persisted reservations, status filters and lifecycle actions. Fixed search result punctuation and feedback visibility. Verified compilation and the JavaFX booking screen at 1152 x 606.

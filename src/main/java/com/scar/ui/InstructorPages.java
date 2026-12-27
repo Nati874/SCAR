@@ -1,27 +1,37 @@
 package com.scar.ui;
 
-import com.scar.model.Instructor;
 import com.scar.model.FaultReportStatus;
-import com.scar.service.FaultReportService;
-import com.scar.service.FaultReportService.FaultReportSummary;
-import javafx.scene.control.TextArea;
-import javafx.scene.layout.FlowPane;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import com.scar.model.Instructor;
+import com.scar.model.ReservationStatus;
 import com.scar.model.ResourceStatus;
+import com.scar.model.TimeSlot;
 import com.scar.service.AuthService;
 import com.scar.service.AuthenticationException;
-import com.scar.service.InstructorCatalog;
+import com.scar.service.FaultReportService.FaultReportSummary;
+import com.scar.service.FaultReportService;
 import com.scar.service.InstructorCatalog.Item;
+import com.scar.service.InstructorCatalog;
+import com.scar.service.ReservationService.ReservationSummary;
+import com.scar.service.ReservationService;
+
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -30,11 +40,14 @@ import java.util.function.Consumer;
 final class InstructorPages {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
     private final FaultReportService faults;
+    private final ReservationService reservations;
     private final Instructor actor;
     private final InstructorCatalog catalog;
     private final AuthService auth;
 
-    InstructorPages(Instructor actor, InstructorCatalog catalog, AuthService auth, FaultReportService faults) {
+    InstructorPages(Instructor actor, InstructorCatalog catalog, AuthService auth,
+                    FaultReportService faults, ReservationService reservations) {
+        this.reservations = reservations;
         this.faults = faults;
         this.actor = actor;
         this.catalog = catalog;
@@ -44,7 +57,7 @@ final class InstructorPages {
     VBox rooms(String query) {
         Page page = new Page("My room", query.isEmpty()
                 ? "Check your assigned laboratories or browse all facilities."
-                : "Search results for ?" + query + "?");
+                : "Search results for " + query);
         ComboBox<String> scope = choices("Show facilities", "Assigned to me", "All facilities", "Rooms", "Equipment");
         if (!query.isEmpty()) {
             scope.setValue("All facilities");
@@ -161,6 +174,193 @@ final class InstructorPages {
         return page;
     }
 
+    VBox booking(Runnable myReservations) {
+        Page page = new Page("Reservation", "Choose a date and a time range to check availability.");
+        LocalDateTime start = LocalDateTime.now().plusHours(1).withMinute(0);
+        if (start.getHour() == 23) {
+            start = start.plusHours(1);
+        }
+        SlotFields fields = new SlotFields(start, start.plusHours(1));
+        ComboBox<String> kind = choices("Resource type", "Rooms and labs", "Equipment");
+        VBox results = new VBox(12);
+        Runnable reset = () -> {
+            results.getChildren().clear();
+            page.message("");
+        };
+        kind.setOnAction(e -> reset.run());
+        fields.onChange(reset);
+        Button find = action("Check availability", () -> {
+            reset.run();
+            fields.submit(page, slot -> {
+                boolean rooms = kind.getSelectionModel().getSelectedIndex() == 0;
+                Consumer<List<Item>> show = options -> {
+                    if (options.isEmpty()) {
+                        page.message("Nothing is available. Try another time or resource type.");
+                        return;
+                    }
+                    ComboBox<Item> selection = new ComboBox<>();
+                    selection.setAccessibleText("Available resources");
+                    selection.setMaxWidth(Double.MAX_VALUE);
+                    selection.getItems().setAll(options);
+                    selection.getSelectionModel().selectFirst();
+                    Button book = action("Reserve", () -> {
+                        Item target = selection.getValue();
+                        if (slot.start().isBefore(LocalDateTime.now())) {
+                            page.message("Choose a future start time.");
+                            return;
+                        }
+                        page.run("Saving reservation...", () -> target.room()
+                                ? reservations.reserveRoom(actor, target.id(), slot)
+                                : reservations.reserveEquipment(actor, target.id(), slot), saved -> {
+                            reset.run();
+                            page.message("Reserved " + target.name() + " (#" + saved.getReservationId() + ").");
+                        });
+                    });
+                    book.setDisable(actor == null);
+                    results.getChildren().add(card(text("Available for " + range(slot.start(), slot.end()), 18, true),
+                            selection, book));
+                };
+                if (actor == null) {
+                    loadCatalog(page, items -> show.accept(items.stream().filter(item -> item.room() == rooms
+                            && item.status() == ResourceStatus.AVAILABLE).toList()));
+                } else {
+                    page.run("Checking availability...", () -> catalog.available(actor, slot, rooms), show);
+                }
+            });
+        });
+        page.add(card(kind, fields, new FlowPane(10, 8, find, action("My reserve", myReservations))), results);
+        return page;
+    }
+
+    private static String range(LocalDateTime start, LocalDateTime end) {
+        return DATE.format(start) + " to " + (start.toLocalDate().equals(end.toLocalDate())
+                ? TIME.format(end) : DATE.format(end));
+    }
+
+    VBox myReservations() {
+        Page page = new Page("My reserve", "Manage bookings and review completed or cancelled sessions.");
+        ComboBox<String> filter = choices("Reservation status", "All bookings", "Reserved", "Checked in",
+                "Checked out", "Cancelled");
+        VBox results = new VBox(12);
+        page.add(filter, results);
+        if (actor == null) {
+            LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(9).withMinute(0);
+            showBookings(page, filter, results, List.of(new ReservationSummary(1L, "Computing Lab",
+                    "Laboratory", "Block A", start, start.plusHours(1), ReservationStatus.RESERVED)));
+        } else {
+            page.run("Loading bookings...", () -> reservations.getMyReservationSummaries(actor),
+                    saved -> showBookings(page, filter, results, saved));
+        }
+        return page;
+    }
+
+    private void showBookings(Page page, ComboBox<String> filter, VBox results, List<ReservationSummary> saved) {
+        Runnable refresh = () -> {
+            results.getChildren().clear();
+            for (var booking : saved) {
+                if (filter.getSelectionModel().getSelectedIndex() != 0
+                        && !filter.getValue().equalsIgnoreCase(display(booking.status()))) {
+                    continue;
+                }
+                long id = booking.reservationId();
+                VBox row = card(text(booking.resourceName() + "   /   " + display(booking.status()), 19, true),
+                        text("#" + id + "   /   " + booking.resourceType() + "   /   " + booking.location(), 15, false),
+                        text(range(booking.startTime(), booking.endTime()), 17, true));
+                FlowPane actions = new FlowPane(10, 8);
+                actions.setDisable(actor == null);
+                Consumer<Runnable> change = operation -> page.run("Updating reservation...", () -> {
+                    operation.run();
+                    return null;
+                }, ignored -> {
+                    results.getChildren().clear();
+                    filter.setOnAction(null);
+                    filter.getSelectionModel().selectFirst();
+                    page.run("Reservation updated. Refreshing...", () -> reservations.getMyReservationSummaries(actor),
+                            updated -> {
+                                showBookings(page, filter, results, updated);
+                                page.message("Reservation #" + id + " updated.");
+                            });
+                });
+                if (booking.status() == ReservationStatus.RESERVED) {
+                    VBox editor = new VBox(8);
+                    row.getChildren().addAll(actions, editor);
+                    actions.getChildren().addAll(
+                            action("Check in", () -> change.accept(() -> reservations.checkIn(actor, id))),
+                            action("Reschedule", () -> {
+                                SlotFields fields = new SlotFields(booking.startTime(), booking.endTime());
+                                editor.getChildren().setAll(fields, action("Save new time", () ->
+                                        fields.submit(page, slot -> change.accept(() -> reservations.reschedule(actor, id, slot)))));
+                            }),
+                            action("Cancel booking", () -> editor.getChildren().setAll(
+                                    text("Cancel this reservation?", 16, true),
+                                    new FlowPane(10, 8, action("Keep booking", () -> editor.getChildren().clear()),
+                                            action("Confirm cancellation", () -> change.accept(() -> reservations.cancel(actor, id)))))));
+                } else if (booking.status() == ReservationStatus.CHECKED_IN) {
+                    actions.getChildren().add(action("Check out", () -> change.accept(() -> reservations.checkOut(actor, id))));
+                    row.getChildren().add(actions);
+                }
+                results.getChildren().add(row);
+            }
+            if (results.getChildren().isEmpty()) {
+                results.getChildren().add(text("No bookings for this filter.", 16, false));
+            }
+        };
+        filter.setOnAction(e -> refresh.run());
+        refresh.run();
+    }
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm")
+            .withResolverStyle(ResolverStyle.STRICT);
+
+    private static final class SlotFields extends FlowPane {
+        private final DatePicker day;
+        private final TextField from = new TextField();
+        private final TextField to = new TextField();
+
+        SlotFields(LocalDateTime start, LocalDateTime end) {
+            super(16, 10);
+            day = new DatePicker(start.toLocalDate());
+            day.setEditable(false);
+            day.setAccessibleText("Reservation date");
+            day.setPrefWidth(185);
+            from.setText(TIME.format(start));
+            to.setText(TIME.format(end));
+            from.setAccessibleText("Start time");
+            to.setAccessibleText("End time");
+            from.setPrefColumnCount(6);
+            to.setPrefColumnCount(6);
+            getChildren().addAll(new VBox(6, text("Date", 15, true), day),
+                    new VBox(6, text("Start (HH:mm)", 15, true), from),
+                    new VBox(6, text("End (HH:mm)", 15, true), to));
+        }
+
+        void onChange(Runnable reset) {
+            day.valueProperty().addListener(o -> reset.run());
+            from.textProperty().addListener(o -> reset.run());
+            to.textProperty().addListener(o -> reset.run());
+        }
+
+        void submit(Page page, Consumer<TimeSlot> accept) {
+            if (day.getValue() == null) {
+                page.message("Select a date.");
+                return;
+            }
+            try {
+                TimeSlot slot = new TimeSlot(day.getValue().atTime(LocalTime.parse(from.getText().strip(), TIME)),
+                        day.getValue().atTime(LocalTime.parse(to.getText().strip(), TIME)));
+                if (slot.start().isBefore(LocalDateTime.now())) {
+                    page.message("Choose a future start time.");
+                } else {
+                    accept.accept(slot);
+                }
+            } catch (DateTimeParseException invalid) {
+                page.message("Use 24-hour times, for example 09:00 and 10:30.");
+            } catch (IllegalArgumentException invalid) {
+                page.message("End time must be later than start time on the same day.");
+            }
+        }
+    }
+
     VBox settings(String name) {
         Page page = new Page("Settings", name + "   /   Instructor" + (actor == null ? "" : "   /   " + actor.getEmail()));
         PasswordField current = password("Current password");
@@ -250,6 +450,14 @@ final class InstructorPages {
         }
 
         void message(String value) {
+            if (!value.isEmpty() && getParent() != null) {
+                for (Node parent = getParent(); parent != null; parent = parent.getParent()) {
+                    if (parent instanceof javafx.scene.control.ScrollPane pane) {
+                        pane.setVvalue(0);
+                        break;
+                    }
+                }
+            }
             feedback.setText(value);
             feedback.setVisible(!value.isEmpty());
         }
