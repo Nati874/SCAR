@@ -40,14 +40,80 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public Person login(String email, String password) {
-        if (email == null || password == null || password.length() > 1024) {
-            char[] suppliedPassword = (password == null || password.length() > 1024
-                    ? "" : password).toCharArray();
-            try {
-                passwordHasher.matches(suppliedPassword, null);
-            } finally {
-                Arrays.fill(suppliedPassword, '\0');
+        if (password == null || password.length() > 1024) {
+            consumeInvalidPassword(password == null ? new char[0] : password.toCharArray());
+            throw new AuthenticationException();
+        }
+
+        char[] suppliedPassword = password.toCharArray();
+        try {
+            return authenticate(email, suppliedPassword);
+        } finally {
+            clearPassword(suppliedPassword);
+        }
+    }
+
+    @Transactional
+    public void changePassword(String email, char[] currentPassword, char[] newPassword) {
+        try {
+            validatePassword(newPassword);
+            Person person = authenticate(email, currentPassword);
+            AccountCredential credential = credentialRepository.findById(person.getUserID())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Authenticated account credentials were not found"));
+            credential.setPasswordHash(passwordHasher.hash(newPassword));
+            credentialRepository.save(credential);
+        } finally {
+            clearPassword(currentPassword);
+            clearPassword(newPassword);
+        }
+    }
+
+    @Transactional
+    public void adminResetPassword(String administratorEmail, char[] administratorPassword,
+                                   String targetEmail, char[] newPassword) {
+        try {
+            validatePassword(newPassword);
+            Person administrator = authenticate(administratorEmail, administratorPassword);
+            if (!hasPermission(administrator, Action.RESET_USER_PASSWORD)) {
+                throw new SecurityException("An administrator account is required to reset passwords");
             }
+            if (targetEmail == null || !targetEmail.trim()
+                    .matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                throw new IllegalArgumentException("A valid account email is required");
+            }
+            Person target = personRepository.findByEmailIgnoreCase(normalizeEmail(targetEmail))
+                    .orElseThrow(() -> new IllegalArgumentException("The account was not found"));
+            AccountCredential credential = credentialRepository.findById(target.getUserID())
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Account credentials were not found"));
+            credential.setPasswordHash(passwordHasher.hash(newPassword));
+            credentialRepository.save(credential);
+        } finally {
+            clearPassword(administratorPassword);
+            clearPassword(newPassword);
+        }
+    }
+
+    public Set<Action> permissionsFor(Person user) {
+        if (user == null || user.getUserID() == null || user.getUserID().isBlank()) {
+            return Set.of();
+        }
+        Person persistedUser = personRepository.findById(user.getUserID()).orElse(null);
+        if (persistedUser == null) {
+            return Set.of();
+        }
+        for (Map.Entry<Class<?>, Set<Action>> role : ROLE_PERMISSIONS.entrySet()) {
+            if (role.getKey().isInstance(persistedUser)) {
+                return role.getValue();
+            }
+        }
+        return Set.of();
+    }
+
+    private Person authenticate(String email, char[] suppliedPassword) {
+        if (email == null || suppliedPassword == null || suppliedPassword.length > 1024) {
+            consumeInvalidPassword(suppliedPassword == null ? new char[0] : suppliedPassword);
             throw new AuthenticationException();
         }
 
@@ -57,17 +123,31 @@ public class AuthService {
                 ? null
                 : credentialRepository.findById(person.getUserID()).orElse(null);
         String encodedPassword = credential == null ? null : credential.getPasswordHash();
-        char[] suppliedPassword = password.toCharArray();
-        boolean passwordMatches;
-        try {
-            passwordMatches = passwordHasher.matches(suppliedPassword, encodedPassword);
-        } finally {
-            Arrays.fill(suppliedPassword, '\0');
-        }
-        if (!passwordMatches) {
+        if (!passwordHasher.matches(suppliedPassword, encodedPassword)) {
             throw new AuthenticationException();
         }
         return person;
+    }
+
+    private void validatePassword(char[] password) {
+        if (password == null || password.length < 12 || password.length > 1024) {
+            throw new IllegalArgumentException(
+                    "Password must contain between 12 and 1024 characters");
+        }
+    }
+
+    private void consumeInvalidPassword(char[] password) {
+        try {
+            passwordHasher.matches(password, null);
+        } finally {
+            clearPassword(password);
+        }
+    }
+
+    private void clearPassword(char[] password) {
+        if (password != null) {
+            Arrays.fill(password, '\0');
+        }
     }
 
     @Transactional
@@ -119,21 +199,7 @@ public class AuthService {
     }
 
     public boolean hasPermission(Person user, Action action) {
-        if (user == null || action == null) {
-            return false;
-        }
-        Person persistedUser = user.getUserID() == null
-                ? null
-                : personRepository.findById(user.getUserID()).orElse(null);
-        if (persistedUser == null) {
-            return false;
-        }
-        for (Map.Entry<Class<?>, Set<Action>> role : ROLE_PERMISSIONS.entrySet()) {
-            if (role.getKey().isInstance(persistedUser)) {
-                return role.getValue().contains(action);
-            }
-        }
-        return false;
+        return action != null && permissionsFor(user).contains(action);
     }
 
     private void validateRegistration(Person person, String password) {

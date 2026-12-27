@@ -43,4 +43,11 @@ public class AccountCredential {
     public String getPasswordHash() {
         return passwordHash;
     }
+
+    public void setPasswordHash(String passwordHash) {
+        if (passwordHash == null || passwordHash.isBlank() || passwordHash.length() > 256) {
+            throw new IllegalArgumentException("A valid password hash is required");
+        }
+        this.passwordHash = passwordHash;
+    }
 }
