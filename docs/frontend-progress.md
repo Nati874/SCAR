@@ -5,7 +5,8 @@
 SCAR's current front end is a JavaFX desktop application. The dashboard look and feel is guided by `docs/ui_template/student_dashboard.png`; the login reference is `docs/ui_template/login_screen.png`. These images are design references, not a separate web front end.
 
 - **Student dashboard:** The planned student sections are connected. Remaining verification is listed in the roadmap.
-- **Verification:** Java 21 build passed 61 tests with the instructor JavaFX test enabled. Instructor sign-in and password changes passed a separate JavaFX integration test. Keyboard accessibility and cross-size checks remain manual.
+- **Administrator dashboard:** User provisioning, reservation history, analytics, inventory, lab assignments and fault management are connected.
+- **Verification:** The Java 21 build passed 64 tests with the instructor JavaFX test enabled. The separate admin integration test covers first sign-in for both roles. Keyboard accessibility and cross-size checks remain manual.
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -20,7 +21,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 | Student profile | Connected | Verified name and email updates, password changes and session refresh. |
 | Sign out | Done for authenticated flow | Clears `UserSession` and returns to login; the separate dashboard preview still has its own close-only confirmation. |
 | Search | Connected | Instructors press Enter to search the facility catalog. Students press Enter to open Reserve and filter availability by name, type or location. |
-| Backend data and actions | In progress | Student and instructor workflows are connected. Administrator screens remain. |
+| Backend data and actions | Connected | Student, instructor and administrator screens use the Spring services. |
 | UI verification | In progress | Student preview layouts checked at 900 × 680. Full keyboard and display scaling checks remain. |
 
 ## Login screen update
@@ -74,11 +75,36 @@ Run `mvn "-Dscar.fx=true" test` on a JavaFX-capable desktop to include the contr
 
 The available design references were the existing instructor home, the layout notes above and the shared dashboard template. The separate `Instructor.pdf` referenced in earlier entries was absent from the repository.
 
+## Administrator dashboard
+
+Run `mvn javafx:run` and sign in as an existing administrator to manage persistent data. The **SCAR Admin Preview** configuration and `mvn javafx:run "-Djavafx.mainClass=com.scar.ui.AdminDashboardApp"` use a fresh in-memory database. Preview accounts disappear when the window closes. Password resets need the authenticated dashboard.
+
+### Create accounts
+
+Open **Users** and select **Create an account** for one student or instructor. For a batch, open **Import accounts from CSV**, select **Save template**, fill the file, then select **Choose CSV**. Use one account per line in UTF-8 with this header.
+
+```csv
+role,user_id,first_name,last_name,email,year,major,temporary_password
+```
+
+- Use `Student` with a positive academic year and major, or `Instructor` with both columns left empty. Keep the commas for empty columns. The [blank import template](account-import-template.csv) includes the required header. Preserve leading zeros in IDs.
+- Use unique IDs and email addresses. Quote values containing commas and double embedded quotes. A malformed row or duplicate rolls back the whole import. Fix the reported row and retry.
+- Set a unique temporary password of 12 to 1024 characters per account. The CSV contains readable passwords. Keep it private, deliver each password separately, and remove the file when no longer needed. SCAR does not send email.
+- The first successful credential check opens a password form. A session starts only after the user chooses and confirms a different password. Cancelling leaves the temporary password in effect. **Reset password** requires the administrator's password and repeats this flow.
+- Migration V7 leaves existing credentials unchanged until reset. V8 adds optional room capacity and features.
+
+### Reports and facilities
+
+**Overview > Dates** counts reservations by scheduled start date, including both selected dates. **History** filters recorded events by the date of the action, the acting user's ID, reservation number and event type. Bookings made before event logging began may have incomplete history. **History** and **Fault reports** export all matching pages to CSV.
+
+**Rooms** includes seats and features. **Assignments** links an available instructor to a vacant laboratory. **Equipment** allows name, model and status edits. Removal requires confirmation and is blocked when a reservation or fault report references the equipment.
+
+Run `mvn "-Dtest=AdminLoginIT" test` on a JavaFX desktop to exercise admin actions and first sign-in for both roles against isolated H2 data.
+
 ## Front-end roadmap
 
-1. Connect administrator reservation, facility, history, analytics and fault-report screens.
-2. Check keyboard navigation, focus visibility and scaling at different desktop resolutions.
-3. Exercise the remaining roles from login to logout and test simultaneous bookings with separate accounts.
+1. Check keyboard navigation, focus visibility and scaling at different desktop resolutions.
+2. Test simultaneous bookings with separate accounts.
 
 ## Progress updates
 
