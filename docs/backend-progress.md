@@ -2,6 +2,20 @@
 
 ## Status
 
+### Current local verification, 27 December 2026
+
+The local sample sign-in work is complete. A separate process reopened the prepared H2 file and verified all 106 accounts through the authentication service before installation. All six administrators reached normal authentication, had directory and audit access and saw 106 people. The 80 students and 20 instructors reached the password-change requirement. They did not receive administrator permissions. Verification did not consume a temporary password.
+
+**How to sign in.** Use the normal SCAR login window. The private directory in `data/sample-people.txt` pairs each account with its synthetic email. The sample uses predictable initial credentials for local demonstrations only. Keep this file outside Git. Do not reuse these credentials in another environment. The isolated admin preview cannot read these accounts.
+
+**Finished.** Role-based JavaFX dashboards connect to authentication, room and equipment management, laboratory assignments, reservations, reservation history, analytics, fault reports, CSV imports and report export. Administrators can reset passwords. Students and instructors must replace temporary credentials before receiving a session.
+
+**Verification on Java 21.** The working tree passed 66 Maven tests with JavaFX enabled, the three dashboard integration tests, the database-copy check and both opt-in sample checks. The working tree included existing local changes to the laboratory classification, migration checks and reservation concurrency tests. Those changes are separate from the sample-data commits. These counts describe the tested workspace.
+
+**Remaining.** The sample covers people only. Persistent rooms and equipment must be entered before demonstrating bookings. Test scaling, keyboard navigation and the packaged application on deployment machines. Resolve reservation approval, no-show and utilization policies before claiming operational readiness. Production deployment needs non-demo credentials and a separate database. The local backend does not send passwords by email.
+
+### Earlier backend milestone
+
 - **Overall estimate:** approximately 70% by scope after reservation history/analytics, fault-report workflows, and local configuration hardening; this remains a qualitative estimate, not a measured metric.
 - **Current milestone:** Local backend services now cover rooms/labs, reservations, audit/history/analytics, and fault reports.
 - **Verification:** Full Maven suite passes: 54 tests, 0 failures/errors. This includes the new password-change and administrator-reset service tests. Interactive JavaFX flows still need a manual smoke test.
@@ -48,7 +62,7 @@ The scope is local-only: JavaFX calls Spring services in-process with local H2. 
 
 This assigns 9/15 commits (60%) to `nardiye` and 6/15 (40%) to `Nati874`. The same single push account is used for the published branch; commit authorship uses the specified contributor names and emails. Do not stage `docs/collaborators.txt` or generated `out/`.
 
-## Remaining roadmap
+## Earlier roadmap (superseded by the current verification)
 
 1. Connect room, reservation, history, analytics, and fault-report operations to role-appropriate JavaFX screens.
 2. Complete end-to-end and concurrency verification, including a real legacy-database backup-copy migration test.
@@ -60,7 +74,7 @@ This assigns 9/15 commits (60%) to `nardiye` and 6/15 (40%) to `Nati874`. The sa
 - **2026-12-20 — Connected the login form:** The JavaFX app now starts a non-web Spring context and obtains `AuthService`; credential checks run off the UI thread, invalid credentials get a generic message, unexpected backend failures are logged and surfaced, instructor selection is checked against the persisted role, and the context closes with the UI. Verification is pending.
 - **2026-12-20 — Verified login integration:** All 21 Maven tests pass. A JavaFX screenshot smoke test starts the app with an isolated in-memory H2 database, applies migrations, renders the login screen, and shuts down the Spring context. Invalid-credential UI behavior is backed by the existing `AuthServiceTest`; no default account is added.
 
-## Notes
+## Historical notes
 
 - Keep Flyway as the schema owner and Hibernate in validation mode.
 - The login screen has an instructor checkbox; authenticated role must come from the persisted account, never from that UI selection.
