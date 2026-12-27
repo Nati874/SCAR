@@ -11,7 +11,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 | My Reservations panel | In progress | Panel layout, sample reservation cards, summary counts, and All/Upcoming/Past filters are implemented. Values are preview-only and are not loaded from the backend. |
 | Reserve a space | In progress | Filterable sample room/equipment catalog with date/time selection and session-only booking previews; no backend persistence. |
 | Report a fault | In progress | Room/equipment selector, description validation, confirmation, and session-only preview history; not submitted to the backend. |
-| Student profile | To do | Show authenticated student details and any supported profile actions. |
+| Student profile | In progress | Editable session-only name/email preview with validation; not connected to an authenticated account or persistent profile. |
 | Sign out | To do | Clear authenticated session state and return to login when reusable session/navigation support exists. |
 | Search | To do | Search rooms and equipment when the catalog is connected; the current toolbar only shows a not-yet-connected message. |
 | Backend data and actions | To do | Replace dashboard samples with authenticated reservation, catalog, and fault-report data and connect supported actions. |
@@ -34,6 +34,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - The dashboard frame matches the sidebar's navy, while its inset main panel uses `#F3F5F9` with rounded corners.
 - Reserve offers resource-type filtering, sample room/equipment cards, validated date/time selection, and a session-only preview reservation that appears in My Reservations.
 - Report Fault has room/equipment selection, a validated issue description, animated confirmation feedback, and session-only report history; submissions are not sent to facilities staff.
+- Profile presents the student preview identity and allows validated display-name/email edits for the current dashboard session.
 - The My Reservations panel now shows upcoming, completed, and cancelled sample reservations, including resource, location, date/time, and status.
 - All, Upcoming, and Past filters update the visible list. Summary counts are derived from the same sample records.
 - Sample content is explicitly labeled so it is not mistaken for persisted user data. The panel does not claim to create, cancel, or modify actual reservations.
@@ -60,3 +61,4 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - **2026-12-27:** Matched the dashboard frame to the sidebar, updated the main surface color, and added a rounded inset panel.
 - **2026-12-27:** Added the Reserve section's filterable sample catalog, booking-time validation, and session-only reservation preview flow.
 - **2026-12-27:** Added the Report Fault section's location selector, description validation, confirmation feedback, and session-only history.
+- **2026-12-27:** Added the Profile section with validated, session-only display-name and email edits.
