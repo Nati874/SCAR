@@ -8,6 +8,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "account_credentials")
@@ -23,6 +24,21 @@ public class AccountCredential {
 
     @Column(name = "password_hash", nullable = false, length = 256)
     private String passwordHash;
+
+    @Column(name = "must_change_password", nullable = false)
+    private boolean mustChangePassword;
+
+    @Version
+    @Column(name = "credential_version", nullable = false)
+    private long version;
+
+    public boolean isMustChangePassword() {
+        return mustChangePassword;
+    }
+
+    public void setMustChangePassword(boolean required) {
+        mustChangePassword = required;
+    }
 
     protected AccountCredential() {
     }

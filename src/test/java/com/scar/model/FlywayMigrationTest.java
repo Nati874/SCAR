@@ -25,7 +25,7 @@ class FlywayMigrationTest {
         String url = "jdbc:h2:mem:scar_flyway_fresh;DB_CLOSE_DELAY=-1";
         MigrateResult result = flyway(url).migrate();
 
-        assertEquals(6, result.migrationsExecuted);
+        assertEquals(7, result.migrationsExecuted);
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
                 "account_credentials", "equipment", "reservations", "fault_reports",
@@ -63,11 +63,11 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
-        assertEquals(5, result.migrationsExecuted);
+        assertEquals(6, result.migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "sa", "");
              var statement = connection.createStatement();
              var resultSet = statement.executeQuery("""
-                     SELECT p.email, s.major, c.password_hash
+                     SELECT p.email, s.major, c.password_hash, c.must_change_password
                      FROM people p
                      JOIN students s ON s.user_id = p.user_id
                      JOIN account_credentials c ON c.user_id = p.user_id
@@ -77,6 +77,7 @@ class FlywayMigrationTest {
             assertEquals("legacy@example.edu", resultSet.getString("email"));
             assertEquals("Computer Science", resultSet.getString("major"));
             assertEquals("existing-hash", resultSet.getString("password_hash"));
+            assertEquals(false, resultSet.getBoolean("must_change_password"));
         }
     }
 
