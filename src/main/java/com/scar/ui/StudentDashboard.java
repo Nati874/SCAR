@@ -59,8 +59,11 @@ public class StudentDashboard extends BorderPane {
     private final Map<Section, Button> navigationButtons = new EnumMap<>(Section.class);
     private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
     private final Label searchFeedback = new Label();
+    private Label toolbarInitial;
     private final List<ReservationPreview> reservations = new ArrayList<>();
     private final List<FaultReportPreview> faultReports = new ArrayList<>();
+    private String previewDisplayName = "Nathnael";
+    private String previewEmail = "";
     private Section activeSection = Section.HOME;
     private ParallelTransition sectionTransition;
 
@@ -190,10 +193,10 @@ public class StudentDashboard extends BorderPane {
         settings.setOnAction(event -> showSection(Section.PROFILE));
         addHoverAnimation(settings, 1.12, 0, 0);
 
-        StackPane avatar = new StackPane(
-                new Circle(21, Color.WHITE),
-                styledLabel("N", 16, NAVY, true)
-        );
+        toolbarInitial = styledLabel(
+                previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT),
+                16, NAVY, true);
+        StackPane avatar = new StackPane(new Circle(21, Color.WHITE), toolbarInitial);
         avatar.setAccessibleText("Sample student profile");
         addHoverAnimation(avatar, 1.08, 0, -2);
 
@@ -264,6 +267,7 @@ public class StudentDashboard extends BorderPane {
             case RESERVE -> createReservePage(section);
             case RESERVATIONS -> createReservationsPage(section);
             case REPORT_FAULT -> createFaultReportPage(section);
+            case PROFILE -> createProfilePage(section);
             default -> createSectionPage(section);
         };
     }
@@ -285,7 +289,7 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createHomePage() {
-        Label greeting = styledLabel("Welcome, Nathnael", 25, Color.BLACK, true);
+        Label greeting = styledLabel("Welcome, " + previewDisplayName, 25, Color.BLACK, true);
         Label subtitle = styledLabel(
                 "Book campus spaces and keep track of your reservations.", 14, NAVY, false);
         VBox welcome = new VBox(3, greeting, subtitle);
@@ -677,6 +681,81 @@ public class StudentDashboard extends BorderPane {
             addHoverAnimation(card, 1.006, 0, -1);
             reportHistory.getChildren().add(card);
         }
+    }
+
+    private VBox createProfilePage(Section section) {
+        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
+        Label description = styledLabel(section.description, 14, NAVY, false);
+        Label sampleNotice = styledLabel(
+                "SAMPLE PROFILE - Account details are not loaded or saved.",
+                12, MUTED, true
+        );
+        sampleNotice.setWrapText(true);
+
+        Label initial = styledLabel(
+                previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT),
+                22, NAVY, true);
+        StackPane avatar = new StackPane(new Circle(34, Color.web("#E8F0FB")), initial);
+        avatar.setAccessibleText("Profile initials");
+        addHoverAnimation(avatar, 1.06, 0, -2);
+        Label displayName = styledLabel(previewDisplayName, 17, NAVY, true);
+        Label accountType = styledLabel("Student account preview", 12, MUTED, false);
+        VBox identity = new VBox(4, displayName, accountType);
+        HBox identityHeader = new HBox(14, avatar, identity);
+        identityHeader.setAlignment(Pos.CENTER_LEFT);
+
+        TextField nameField = new TextField(previewDisplayName);
+        nameField.setAccessibleText("Student display name");
+        nameField.setStyle(inputStyle());
+        TextField emailField = new TextField(previewEmail);
+        emailField.setPromptText("Not connected");
+        emailField.setAccessibleText("Student email");
+        emailField.setStyle(inputStyle());
+        Label feedback = styledLabel("", 13, MUTED, false);
+        feedback.setWrapText(true);
+
+        VBox profileCard = new VBox(14,
+                identityHeader,
+                labeledControl("Display name", nameField),
+                labeledControl("Email address (optional)", emailField),
+                createActionButton("Save profile preview", () -> saveProfilePreview(
+                        nameField, emailField, displayName, initial, feedback)),
+                feedback);
+        profileCard.setPadding(new Insets(20));
+        profileCard.setMaxWidth(620);
+        profileCard.setStyle(CARD_STYLE);
+        addHoverAnimation(profileCard, 1.004, 0, -1);
+
+        VBox page = new VBox(16, heading, description, sampleNotice, profileCard);
+        page.setAlignment(Pos.TOP_LEFT);
+        page.setFillWidth(true);
+        return page;
+    }
+
+    private void saveProfilePreview(
+            TextField nameField,
+            TextField emailField,
+            Label displayName,
+            Label initial,
+            Label feedback) {
+        String name = nameField.getText().trim();
+        String email = emailField.getText().trim();
+        if (name.isBlank()) {
+            showFeedback(feedback, "Enter a display name.", "#A63E38");
+            return;
+        }
+        if (!email.isEmpty() && !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            showFeedback(feedback, "Enter a valid email address or leave it blank.", "#A63E38");
+            return;
+        }
+
+        previewDisplayName = name;
+        previewEmail = email;
+        displayName.setText(previewDisplayName);
+        initial.setText(previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT));
+        toolbarInitial.setText(initial.getText());
+        showFeedback(feedback,
+                "Preview updated for this dashboard session only.", "#27866B");
     }
 
     private VBox createReservationsPage(Section section) {
