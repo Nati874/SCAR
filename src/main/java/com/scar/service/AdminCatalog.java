@@ -26,9 +26,17 @@ public class AdminCatalog {
 
     @Transactional(readOnly = true)
     public Overview overview(Admin actor, LocalDate today) {
+        return overview(actor, today.minusDays(6), today);
+    }
+
+    @Transactional(readOnly = true)
+    public Overview overview(Admin actor, LocalDate from, LocalDate through) {
+        if (from == null || through == null || through.isBefore(from)) {
+            throw new IllegalArgumentException("Select a valid reservation date range.");
+        }
         // Analytics verifies the persisted admin role before reading campus totals.
-        var bookings = analytics.getSummary(actor, today.minusDays(6).atStartOfDay(),
-                today.plusDays(1).atStartOfDay());
+        var bookings = analytics.getSummary(actor, from.atStartOfDay(),
+                through.plusDays(1).atStartOfDay());
         var rooms = facilities.getRooms(actor);
         var equipment = facilities.getEquipment(actor);
         long labs = rooms.stream().filter(Laboratory.class::isInstance).count();

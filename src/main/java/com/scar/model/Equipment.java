@@ -72,6 +72,14 @@ public class Equipment {
         return name;
     }
 
+    public void updateDetails(String name, String model) {
+        if (name == null || name.isBlank() || name.length() > 120 || (model != null && model.length() > 120)) {
+            throw new IllegalArgumentException("Enter an equipment name and use up to 120 characters per field.");
+        }
+        this.name = name.strip();
+        this.model = model == null ? null : model.strip();
+    }
+
     public String getType() {
         return type;
     }

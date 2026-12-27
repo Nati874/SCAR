@@ -65,6 +65,7 @@ public class FacilityService {
         existing.setName(room.getName().trim());
         existing.setBlock(room.getBlock().trim());
         existing.setStatus(room.getStatus());
+        existing.setDetails(room.getCapacity(), room.getFeatures());
         return roomRepository.save(existing);
     }
 
@@ -194,6 +195,26 @@ public class FacilityService {
                 .orElseThrow(() -> new IllegalArgumentException("Equipment does not exist"));
         equipment.setStatus(status);
         return equipmentRepository.save(equipment);
+    }
+
+    @Transactional
+    public void editEquipment(Person actor, long id, String name, String model) {
+        requirePermission(actor, Action.UPDATE_EQUIPMENT_STATUS);
+        equipmentRepository.findByIdForUpdate(id).orElseThrow(
+                () -> new IllegalArgumentException("Equipment does not exist")).updateDetails(name, model);
+    }
+
+    @Transactional
+    public void removeEquipment(Person actor, long id) {
+        requirePermission(actor, Action.REMOVE_EQUIPMENT);
+        var item = equipmentRepository.findByIdForUpdate(id).orElseThrow(
+                () -> new IllegalArgumentException("Equipment does not exist"));
+        try {
+            equipmentRepository.delete(item);
+            equipmentRepository.flush();
+        } catch (org.springframework.dao.DataIntegrityViolationException linked) {
+            throw new IllegalArgumentException("Equipment with reservations or fault reports must be kept for history.");
+        }
     }
 
     private void requirePermission(Person actor, Action action) {
