@@ -8,6 +8,7 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 | --- | --- | --- |
 | Login screen | Done | JavaFX form calls the existing authentication service. The refreshed design uses `src/main/resources/images/login-sidebar-illustration.png` and `src/main/resources/images/login-sidebar-gradient.png`; its reference is `docs/ui_template/login_screen.png`. |
 | Authenticated landing and sign out | Done | Successful login shows the persisted account role and backend-resolved permissions; Sign Out clears `UserSession` and returns to login. |
+| Instructor dashboard home | Done | Instructor sign-in opens the Glacial Indifference dashboard. Its sidebar expands and contracts with an animation; the home view uses clearly labeled sample metrics and the supplied illustrations. |
 | Student dashboard shell | Done | Sidebar navigation, toolbar, home/welcome content, sample reservation/status cards, and classroom illustration are in place. |
 | My Reservations panel | In progress | Panel layout, sample reservation cards, summary counts, and All/Upcoming/Past filters are implemented. Values are preview-only and are not loaded from the backend. |
 | Reserve a space | In progress | Filterable sample room/equipment catalog with date/time selection and session-only booking previews; no backend persistence. |
@@ -42,6 +43,13 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - All, Upcoming, and Past filters update the visible list. Summary counts are derived from the same sample records.
 - Sample content is explicitly labeled so it is not mistaken for persisted user data. The panel does not claim to create, cancel, or modify actual reservations.
 
+## Instructor dashboard home
+
+- Instructor sign-in opens the role-specific home screen with an animated expandable/collapsible navy sidebar, coral active state, `#F3F5F9` content surface, and Glacial Indifference typography.
+- The home screen contains an illustrative schedule, sample summary counts, and quick-access links. These values are preview-only and are not loaded from the backend.
+- Supplied illustrations are stored in `src/main/resources/images/` as `instructor-maintenance.png`, `instructor-time-management.png`, `instructor-chemistry-lab.png`, and `instructor-secure-data.png`.
+- Other instructor sidebar destinations are placeholders for the follow-up section work.
+
 ## Front-end roadmap
 
 1. Confirm the dashboard template and supported window-size/accessibility expectations.
@@ -67,3 +75,4 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - **2026-12-27:** Added the Report Fault section's location selector, description validation, confirmation feedback, and session-only history.
 - **2026-12-27:** Added the Profile section with validated, session-only display-name and email edits.
 - **2026-12-27:** Replaced the Log out placeholder with an animated stay-or-close confirmation for the dashboard preview.
+- **2026-12-27:** Added the instructor dashboard home, animated sidebar, supplied illustrations, and role-aware sign-in routing. The remaining instructor sections are reserved for follow-up work.
