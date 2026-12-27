@@ -44,6 +44,8 @@ class AdminAccountsTest {
         assertThrows(SecurityException.class, () -> accounts.importCsv(user, file));
         assertThrows(AuthenticationException.class, () -> auth.login(user.getEmail(), "invalid password"));
         assertThrows(PasswordChangeRequired.class, () -> auth.login(user.getEmail(), "temp,student password"));
+        assertThrows(PasswordChangeRequired.class, () -> auth.updateStudentProfile(user, "New", "Name",
+                user.getEmail(), "temp,student password".toCharArray()));
         assertThrows(PasswordChangeRequired.class, () -> auth.login("i@example.test", "instructor secret"));
         assertThrows(IllegalArgumentException.class, () -> auth.changePassword("i@example.test",
                 "instructor secret".toCharArray(), "instructor secret".toCharArray()));

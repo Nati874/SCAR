@@ -47,11 +47,7 @@ public class AuthService {
 
         char[] suppliedPassword = password.toCharArray();
         try {
-            Person user = authenticate(email, suppliedPassword);
-            if (credentialRepository.findById(user.getUserID()).orElseThrow().isMustChangePassword()) {
-                throw new PasswordChangeRequired();
-            }
-            return user;
+            return authenticate(email, suppliedPassword);
         } finally {
             clearPassword(suppliedPassword);
         }
@@ -92,7 +88,7 @@ public class AuthService {
     public void changePassword(String email, char[] currentPassword, char[] newPassword) {
         try {
             validatePassword(newPassword);
-            Person person = authenticate(email, currentPassword);
+            Person person = verifyCredentials(email, currentPassword, true);
             if (Arrays.equals(currentPassword, newPassword)) {
                 throw new IllegalArgumentException("Choose a password different from your current password.");
             }
@@ -152,6 +148,10 @@ public class AuthService {
     }
 
     private Person authenticate(String email, char[] suppliedPassword) {
+        return verifyCredentials(email, suppliedPassword, false);
+    }
+
+    private Person verifyCredentials(String email, char[] suppliedPassword, boolean changingPassword) {
         if (email == null || suppliedPassword == null || suppliedPassword.length > 1024) {
             consumeInvalidPassword(suppliedPassword == null ? new char[0] : suppliedPassword);
             throw new AuthenticationException();
@@ -163,8 +163,11 @@ public class AuthService {
                 ? null
                 : credentialRepository.findById(person.getUserID()).orElse(null);
         String encodedPassword = credential == null ? null : credential.getPasswordHash();
-        if (!passwordHasher.matches(suppliedPassword, encodedPassword)) {
+        if (!passwordHasher.matches(suppliedPassword, encodedPassword) || credential == null) {
             throw new AuthenticationException();
+        }
+        if (!changingPassword && credential.isMustChangePassword()) {
+            throw new PasswordChangeRequired();
         }
         return person;
     }
