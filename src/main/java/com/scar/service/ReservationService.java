@@ -15,6 +15,7 @@ import com.scar.repository.EquipmentRepository;
 import com.scar.repository.PersonRepository;
 import com.scar.repository.ReservationRepository;
 import com.scar.repository.RoomRepository;
+import org.hibernate.Hibernate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -245,7 +246,8 @@ public class ReservationService {
             return new ReservationSummary(
                     reservation.getReservationId(),
                     room.getName(),
-                    room instanceof Laboratory ? "LABORATORY" : "ROOM",
+                    // A lazy Room proxy does not implement its concrete laboratory subtype.
+                    Hibernate.getClass(room) == Laboratory.class ? "LABORATORY" : "ROOM",
                     room.getBlock(),
                     reservation.getStartTime(),
                     reservation.getEndTime(),
