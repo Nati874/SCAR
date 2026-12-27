@@ -10,6 +10,9 @@ import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
+import com.scar.model.Instructor;
+import com.scar.service.AuthService;
+import com.scar.service.InstructorCatalog;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.geometry.Insets;
@@ -73,7 +76,8 @@ public final class InstructorDashboard extends BorderPane {
     private final List<Node> collapsibleNodes = new ArrayList<>();
     private final Button sidebarToggle = new Button();
     private final SVGPath toggleChevron = icon("M9 6l6 6-6 6", Color.web(NAVY), true, 16);
-    private final Label searchFeedback = new Label();
+    private final InstructorPages pages;
+    private final TextField search = new TextField();
     private Font uiRegularFont;
     private Font uiBoldFont;
     private Font wordmarkFont;
@@ -87,6 +91,17 @@ public final class InstructorDashboard extends BorderPane {
     private ParallelTransition sectionTransition;
 
     public InstructorDashboard(String instructorName, Runnable signOutAction) {
+        this(instructorName, signOutAction, new InstructorPages(null, null, null));
+    }
+
+    public InstructorDashboard(Instructor actor, InstructorCatalog catalog, AuthService auth,
+                               Runnable signOutAction) {
+        this(actor.getFirstName() + " " + actor.getLastName(), signOutAction,
+                new InstructorPages(actor, catalog, auth));
+    }
+
+    private InstructorDashboard(String instructorName, Runnable signOutAction, InstructorPages pages) {
+        this.pages = pages;
         this.instructorName = requireName(instructorName);
         this.signOutAction = signOutAction == null ? Platform::exit : signOutAction;
         loadFonts();
@@ -368,8 +383,7 @@ public final class InstructorDashboard extends BorderPane {
                 Color.web(INK), true, 18);
         searchIcon.setStrokeWidth(2.0);
 
-        TextField search = new TextField();
-        search.setPromptText("");
+        search.setPromptText("Rooms and equipment");
         search.setAccessibleText("Search dashboard");
         search.setFont(uiFont(14, false));
         search.setPrefWidth(210);
@@ -379,12 +393,7 @@ public final class InstructorDashboard extends BorderPane {
                         + "-fx-border-color: transparent transparent #2A3748 transparent;"
                         + "-fx-border-width: 0 0 1.3 0;"
                         + "-fx-padding: 3 4 4 2;");
-        search.setOnAction(event -> {
-            String query = search.getText().trim();
-            searchFeedback.setText(query.isEmpty()
-                    ? ""
-                    : "Search is not yet connected to live data.");
-        });
+        search.setOnAction(event -> showSection(Section.MY_ROOM, true));
 
         HBox searchBox = new HBox(6, searchIcon, search);
         searchBox.setAlignment(Pos.CENTER_LEFT);
@@ -412,13 +421,10 @@ public final class InstructorDashboard extends BorderPane {
         avatar.setAccessibleText("Instructor profile: " + instructorName);
         Tooltip.install(avatar, new Tooltip(instructorName));
 
-        searchFeedback.setFont(uiFont(11, false));
-        searchFeedback.setTextFill(Color.web(MUTED));
-
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        HBox row = new HBox(18, searchFeedback, spacer, searchBox, settings, avatar);
+        HBox row = new HBox(18, spacer, searchBox, settings, avatar);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(14, 32, 2, 36));
         return row;
@@ -429,7 +435,15 @@ public final class InstructorDashboard extends BorderPane {
         navigationButtons.forEach((item, button) -> applyNavButtonStyle(button, item == section, false));
         navigationLabels.forEach((item, text) -> text.setFont(uiFont(14, item == section)));
 
-        Node page = section == Section.HOME ? createHomePage() : createSectionPlaceholder(section);
+        if (section != Section.MY_ROOM) {
+            search.clear();
+        }
+        Node page = switch (section) {
+            case HOME -> createHomePage();
+            case MY_ROOM -> pages.rooms(search.getText().strip());
+            case SETTINGS -> pages.settings(instructorName);
+            default -> createSectionPlaceholder(section);
+        };
         ScrollPane scroll = new ScrollPane(page);
         scroll.setFitToWidth(true);
         scroll.setFitToHeight(true);

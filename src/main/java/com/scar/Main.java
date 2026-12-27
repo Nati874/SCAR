@@ -8,6 +8,7 @@ import com.scar.model.Student;
 import com.scar.service.AuthenticationException;
 import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
+import com.scar.service.InstructorCatalog;
 import com.scar.service.FaultReportService;
 import com.scar.service.ReservationService;
 import com.scar.service.UserSession;
@@ -358,9 +359,10 @@ public final class Main {
         }
 
         private void showAuthenticatedHome(Person person) {
-            if (person instanceof Instructor) {
+            if (person instanceof Instructor instructor) {
                 InstructorDashboard dashboard = new InstructorDashboard(
-                        person.getFirstName() + " " + person.getLastName(),
+                        instructor, applicationContext.getBean(InstructorCatalog.class),
+                        authService,
                         () -> {
                             userSession.signOut();
                             showLoginScreen();
