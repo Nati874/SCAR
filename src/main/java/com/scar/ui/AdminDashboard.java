@@ -37,11 +37,18 @@ public final class AdminDashboard extends BorderPane {
     private final ScrollPane scroll = new ScrollPane();
     private final Timeline resize = new Timeline();
     private Runnable reload;
+    private Runnable onPageShown;
     private boolean expanded = true;
 
     public AdminDashboard(Admin admin, AdminCatalog catalog, FacilityService facilities,
                           FaultReportService faults, BiConsumer<Label, Button> changePassword,
                           Runnable signOut) {
+        this(admin, catalog, facilities, faults, changePassword, signOut, "Overview", false);
+    }
+
+    AdminDashboard(Admin admin, AdminCatalog catalog, FacilityService facilities,
+                   FaultReportService faults, BiConsumer<Label, Button> changePassword,
+                   Runnable signOut, String section, boolean collapsed) {
         this.admin = admin;
         this.catalog = catalog;
         this.facilities = facilities;
@@ -56,7 +63,7 @@ public final class AdminDashboard extends BorderPane {
         VBox wordmark = new VBox(1, brand, role);
         wordmark.setPadding(new Insets(0, 12, 16, 12));
         Button toggle = nav("Collapse", "M2 4H20M2 11H20M2 18H20");
-        Button overview = link("Overview", "M2 2H9V9H2ZM13 2H20V9H13ZM2 13H9V20H2ZM13 13H20V20H13Z",
+        link("Overview", "M2 2H9V9H2ZM13 2H20V9H13ZM2 13H9V20H2ZM13 13H20V20H13Z",
                 () -> load(() -> catalog.overview(admin, LocalDate.now()),
                         data -> display(AdminOverview.page(admin.getFirstName(), data))));
         link("Rooms", "M2 20H21M5 20V3H17V20M13 12H14",
@@ -103,13 +110,19 @@ public final class AdminDashboard extends BorderPane {
 
         Label feedback = text("");
         feedback.managedProperty().bind(feedback.textProperty().isNotEmpty());
-        Button password = new Button("Change password");
-        password.getStyleClass().addAll("action", "secondary");
-        password.setOnAction(event -> changePassword.accept(feedback, password));
+        Node accountControl;
+        if (changePassword == null) {
+            accountControl = text("Preview - temporary data", "status");
+        } else {
+            Button password = new Button("Change password");
+            password.getStyleClass().addAll("action", "secondary");
+            password.setOnAction(event -> changePassword.accept(feedback, password));
+            accountControl = password;
+        }
         Label account = text(admin.getFirstName() + " " + admin.getLastName(), "metric-label");
         account.setTooltip(new Tooltip(admin.getEmail()));
         HBox toolbar = row(title, space(), action("Refresh", () -> navigate(title.getText(), reload), "secondary"),
-                password, account);
+                accountControl, account);
         notice.visibleProperty().bind(notice.textProperty().isNotEmpty());
         notice.managedProperty().bind(notice.visibleProperty());
         scroll.setFitToWidth(true);
@@ -119,7 +132,14 @@ public final class AdminDashboard extends BorderPane {
         surface.getStyleClass().add("surface");
         setCenter(surface);
         BorderPane.setMargin(surface, new Insets(14, 14, 14, 0));
-        overview.fire();
+        if (collapsed) {
+            toggle.fire();
+            resize.jumpTo(resize.getTotalDuration());
+        }
+        String initial = section.replace('_', ' ').replace('-', ' ').trim();
+        links.stream().filter(button -> button.getText().equalsIgnoreCase(initial))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Unknown admin section: " + section))
+                .fire();
     }
 
     private Button nav(String label, String path) {
@@ -136,11 +156,10 @@ public final class AdminDashboard extends BorderPane {
         return button;
     }
 
-    private Button link(String label, String path, Runnable open) {
+    private void link(String label, String path, Runnable open) {
         Button button = nav(label, path);
         button.setOnAction(event -> navigate(label, open));
         links.add(button);
-        return button;
     }
 
     private void navigate(String label, Runnable open) {
@@ -150,6 +169,10 @@ public final class AdminDashboard extends BorderPane {
         links.forEach(link -> link.pseudoClassStateChanged(PseudoClass.getPseudoClass("selected"),
                 label.equals(link.getText())));
         open.run();
+    }
+
+    void onPageShown(Runnable handler) {
+        onPageShown = handler;
     }
 
     private void display(Node page) {
@@ -163,7 +186,11 @@ public final class AdminDashboard extends BorderPane {
         TranslateTransition slide = new TranslateTransition(Duration.millis(220), wrapper);
         slide.setFromY(10);
         slide.setToY(0);
-        new ParallelTransition(fade, slide).play();
+        var entrance = new ParallelTransition(fade, slide);
+        entrance.setOnFinished(event -> {
+            if (onPageShown != null) onPageShown.run();
+        });
+        entrance.play();
     }
 
     private <T> void load(Supplier<T> fetch, Consumer<T> render) {
@@ -199,6 +226,7 @@ public final class AdminDashboard extends BorderPane {
                     || error instanceof SecurityException ? error.getMessage() : "Could not complete the request. Try again.");
             if (scroll.getContent() instanceof Label) {
                 scroll.setContent(action("Try again", () -> navigate(title.getText(), reload)));
+                if (onPageShown != null) onPageShown.run();
             }
         });
         Thread worker = new Thread(task, "scar-admin");
