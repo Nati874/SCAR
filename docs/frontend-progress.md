@@ -58,6 +58,12 @@ For design review, launch `StudentDashboardApp` with `--section=home`, `--sectio
 - Report Fault submits room or equipment issues. Issue History filters the instructor's reports by maintenance status. Administration and utilization reports remain admin-only.
 - `InstructorDashboardApp` supports `--name`, `--section`, `--collapsed`, and `--screenshot` preview flags for visual verification.
 
+### Instructor verification
+
+Run `mvn "-Dscar.fx=true" test` on a JavaFX-capable desktop to include the control-level workflow test. The catalog assignment test runs by default. Both use the test profile with an isolated in-memory H2 database. The standalone dashboard preview is read-only. Open the main application with an instructor account for persisted changes.
+
+The available design references were the existing instructor home, the layout notes above and the shared dashboard template. The separate `Instructor.pdf` referenced in earlier entries was absent from the repository.
+
 ## Front-end roadmap
 
 1. Complete instructor and administrator workflows.
@@ -91,3 +97,4 @@ For design review, launch `StudentDashboardApp` with `--section=home`, `--sectio
 - **2026-12-27:** Passed the signed-in instructor to the dashboard. Added a read-only catalog projection to resolve lab assignments and equipment locations inside a transaction. Connected My room, facility filters, toolbar search and Settings with password confirmation, background loading, validation and error feedback. Preview uses labeled sample data with saving disabled. Compiled in an isolated Java 21 build against committed student sources while concurrent student edits were in progress.
 - **2026-12-27:** Connected instructor Report Fault to persisted room and equipment choices. Added required selection and 1?2000 character validation, saved report ID feedback, and Issue History with personal report details, dates and status filters. Added read-only sample history. Compiled with Java 21 and checked the JavaFX fault form screenshot at 1152 ? 606.
 - **2026-12-27:** Replaced the last instructor placeholders with scheduling and personal booking cards. Added strict 24-hour time validation, automatic invalidation of stale choices, availability lookup with location details, persisted reservations, status filters and lifecycle actions. Fixed search result punctuation and feedback visibility. Verified compilation and the JavaFX booking screen at 1152 x 606.
+- **2026-12-27:** Added InstructorPagesTest for lab assignment isolation and equipment locations, plus an opt-in JavaFX test for availability, booking, rescheduling, check-in, check-out, confirmed cancellation, missing fault details, submission and history. Ran the complete Maven suite on Java 21 with JavaFX enabled. All 61 tests passed with zero skips. Full login-to-dashboard interaction and password changes were not exercised through the UI.
