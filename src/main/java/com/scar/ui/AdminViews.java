@@ -1,6 +1,9 @@
 package com.scar.ui;
 
+import com.scar.model.ResourceStatus;
 import javafx.geometry.Pos;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.TextField;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -46,6 +49,35 @@ final class AdminViews {
         VBox box = new VBox(10, children);
         box.getStyleClass().add("panel");
         return box;
+    }
+
+    static String status(ResourceStatus value) {
+        return switch (value) {
+            case AVAILABLE -> "Available";
+            case OCCUPIED -> "Occupied";
+            case UNDER_MAINTENANCE -> "Under maintenance";
+        };
+    }
+
+    static ComboBox<ResourceStatus> statuses(ResourceStatus current) {
+        var options = new ComboBox<ResourceStatus>();
+        options.setAccessibleText("Resource status");
+        options.getItems().setAll(ResourceStatus.values());
+        options.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(ResourceStatus value) { return value == null ? "" : status(value); }
+            @Override public ResourceStatus fromString(String value) { throw new UnsupportedOperationException(); }
+        });
+        options.setValue(current);
+        return options;
+    }
+
+    static TextField field(String name, String initial) {
+        var input = new TextField(initial);
+        input.setPromptText(name);
+        input.setAccessibleText(name);
+        input.setPrefColumnCount(12);
+        HBox.setHgrow(input, Priority.ALWAYS);
+        return input;
     }
 
     static HBox banner(String title, String subtitle, String asset) {

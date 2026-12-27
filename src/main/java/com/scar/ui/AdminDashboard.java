@@ -61,6 +61,9 @@ public final class AdminDashboard extends BorderPane {
         Button overview = link("Overview", "M2 2H9V9H2ZM13 2H20V9H13ZM2 13H9V20H2ZM13 13H20V20H13Z",
                 () -> load(() -> catalog.overview(admin, LocalDate.now()),
                         data -> display(AdminOverview.page(admin.getFirstName(), data))));
+        link("Rooms", "M2 20H21M5 20V3H17V20M13 12H14",
+                () -> load(() -> facilities.getRooms(admin),
+                        rooms -> display(new AdminRooms(admin, facilities, this).page(rooms))));
         link("Assignments", "M8 2A4 4 0 1 0 8 10A4 4 0 1 0 8 2M1 20Q1 13 8 13T15 20M18 7V15M14 11H22",
                 () -> load(() -> facilities.assignments(admin),
                         data -> display(AdminAssignments.page(data, admin, facilities, this))));

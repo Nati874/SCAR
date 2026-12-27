@@ -42,3 +42,15 @@
 .admin .nav:hover, .admin .nav:focused { -fx-background-color: #405774; }
 .admin .nav:selected { -fx-background-color: #101A28; -fx-font-weight: bold; }
 .admin .nav:selected SVGPath { -fx-stroke: #FF7A7A; }
+.admin .titled-pane > .title {
+    -fx-background-color: #E0EDFF;
+    -fx-background-radius: 12;
+    -fx-padding: 10 16;
+    -fx-cursor: hand;
+}
+.admin .titled-pane > .content {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: transparent;
+    -fx-padding: 14;
+}
