@@ -4,23 +4,22 @@
 
 SCAR's current front end is a JavaFX desktop application. The dashboard look and feel is guided by `docs/ui_template/student_dashboard.png`; the login reference is `docs/ui_template/login_screen.png`. These images are design references, not a separate web front end.
 
-- **Overall estimate:** approximately 60% of the scoped front-end experience is implemented; this is a qualitative feature-scope estimate, not a measured metric.
-- **Verification:** all 44 Java sources compile; all 57 existing tests pass with the bundled Java 21 runtime. Interactive JavaFX flows and accessibility/responsive checks remain to be smoke-tested.
+- **Student dashboard:** The planned sections are connected. Instructor and administrator workflows remain separate work.
 
 | Area | Status | Notes |
 | --- | --- | --- |
 | Login screen | Done | JavaFX form calls the existing authentication service. The refreshed design uses `src/main/resources/images/login-sidebar-illustration.png` and `src/main/resources/images/login-sidebar-gradient.png`; its reference is `docs/ui_template/login_screen.png`. |
 | Authenticated landing and sign out | Done | Successful login shows the persisted account role and backend-resolved permissions; Sign Out clears `UserSession` and returns to login. |
 | Instructor dashboard home | Done | Instructor sign-in opens the Glacial Indifference dashboard matching `Instructor.pdf`. It features an animated expandable/collapsible sidebar (`Home`, `Report Fault`, `Issue History`, `Reservation`, `My reserve`, `My room`, `Sign out`), `#2A3748` frame, `#F3F5F9` rounded main surface, hero section with `Go to Room`, and three `#FF7A7A` action cards (`Check Equipments`, `Schedule`, `Report`) using the supplied illustrations. |
-| Student dashboard shell | Done | Sidebar navigation, toolbar, home/welcome content, sample reservation/status cards, and classroom illustration are in place. |
+| Student dashboard shell | Done | Authenticated home summaries, illustrated section headers, toolbar search and profile shortcuts. |
 | My Reservations panel | Connected | Status filters and dated cards include cancel, reschedule, check-in and check-out actions for eligible bookings. |
 | Reserve a space | Connected | Time-specific availability, type filters, confirmation and persisted room and equipment bookings. |
 | Report a fault | Done for students | Loads persisted room/equipment choices, submits through `FaultReportService`, and displays the student's report history; the standalone preview remains session-only. |
-| Student profile | In progress | Editable session-only name/email preview with validation; not connected to an authenticated account or persistent profile. |
+| Student profile | Connected | Verified name and email updates, password changes and session refresh. |
 | Sign out | Done for authenticated flow | Clears `UserSession` and returns to login; the separate dashboard preview still has its own close-only confirmation. |
 | Search | Connected for students | Press Enter to open Reserve. Filter the available catalog by name, type or location as you type. |
 | Backend data and actions | In progress | Student reservation, facility-availability, and fault-report flows are connected; instructor/admin workflow screens and remaining account data are not. |
-| UI verification | To do | Exercise navigation and common/empty/error states, keyboard access, smaller supported window sizes, and JavaFX startup in the target environment. |
+| UI verification | In progress | Student preview layouts checked at 900 × 680. Full keyboard and display scaling checks remain. |
 
 ## Login screen update
 
@@ -35,16 +34,18 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 
 ## Delivered in the student dashboard
 
-- The home screen, reservation history/booking, and fault-report student flows are implemented; profile editing remains session-only and instructor sections are still previews.
-- The home classroom illustration has been refreshed from the supplied image. `docs/ui_template/student_dashboard.png` records the new dashboard design reference.
-- The dashboard frame matches the sidebar's navy, while its inset main panel uses `#F3F5F9` with rounded corners.
-- Reserve loads room/equipment availability for the selected time, validates the requested interval, and persists student bookings; the standalone preview constructor retains its labeled sample flow.
-- Report Fault loads persisted facilities, validates issue details, submits through the backend, and refreshes the student's saved report history; the standalone preview constructor retains its labeled session-only flow.
-- Profile presents the student preview identity and allows validated display-name/email edits for the current dashboard session.
-- Authenticated Log out clears the session and returns to login; the separate preview app keeps its animated stay/close confirmation.
-- The authenticated My Reservations panel shows persisted reservation details and status; the standalone preview uses sample upcoming, completed, and cancelled reservations.
-- All, Upcoming, and Past filters update the visible list. Authenticated summary counts derive from saved reservations; preview counts derive from sample records.
-- Preview content is explicitly labeled so it is not mistaken for persisted user data. The authenticated UI creates reservations but does not yet expose cancellation, rescheduling, check-in, or check-out actions.
+- **Home** keeps the navy frame, classroom illustration, coral shortcut and summary cards. The illustration scales to fit narrow windows. The next reservation and counts come from the student's bookings and reports.
+- **Reserve** shows available rooms and equipment for the selected date and half-hour times. The start must be in the future. Press Enter in the toolbar to open the catalog, then type to filter by name, category or location. Confirm a booking to open My Reservations.
+- **My Reservations** shows dates, locations, time ranges and status badges. Filter by All, Upcoming, Checked in, Past or Cancelled. A reserved slot that has not ended allows rescheduling, cancellation and check-in. A checked-in booking allows check-out. The service verifies ownership and conflicting times.
+- **Report Fault** shows a resource selector, description counter and newest-first report history. The form accepts 10 to 1000 characters. Reports show Open, In progress or Resolved.
+- **Profile** displays student ID, major and year. First name, last name and sign-in email changes require the current password. Students can also change their password. The toolbar avatar and settings button both open this screen.
+- **Log out** offers a choice to stay signed in or clear the session and return to login. The standalone preview closes without writing to the database.
+
+### Student verification
+
+Run `mvn "-Dtest=StudentDashboardIT" test` on a graphical desktop with Java 21. The test creates an isolated H2 database, signs a test student into the session and exercises the JavaFX controls. It starts after login. The default Maven suite includes `StudentProfileTest` for persistence, email uniqueness, invalid input and credential checks.
+
+For design review, launch `StudentDashboardApp` with `--section=home`, `--section=reserve`, `--section=reservations`, `--section=report_fault`, `--section=profile` or `--section=log_out`. Add `--screenshot target/student.png` to capture the selected view. This preview uses session-only data. Use the normal login for persisted changes and password controls.
 
 ## Instructor dashboard home
 
@@ -57,13 +58,9 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 
 ## Front-end roadmap
 
-1. Confirm the dashboard template and supported window-size/accessibility expectations.
-2. Complete reservation loading/empty/error states and connect lifecycle actions such as cancellation and rescheduling.
-3. Finish the student space catalog and reservation flow, including end-to-end UI verification.
-4. Persist student profile changes and complete remaining fault-report UI states.
-5. Connect instructor/admin users to role-appropriate reservation, facility, history, analytics, and fault-report screens.
-6. Connect toolbar search, loading/empty/error feedback, and user-facing validation to real data.
-7. Verify end-to-end flows and update this document as features are delivered.
+1. Complete instructor and administrator workflows.
+2. Verify keyboard navigation and display scaling.
+3. Check full login and simultaneous bookings with separate accounts.
 
 ## Progress updates
 
@@ -86,3 +83,5 @@ SCAR's current front end is a JavaFX desktop application. The dashboard look and
 - **2026-12-27:** Added illustrated student section headers using the existing campus artwork, with distinct preview labels for standalone launches. Preview individual screens with `--section=reserve`, `reservations`, `report_fault`, `profile` or `log_out` on StudentDashboardApp. Kept the home layout intact.
 - **2026-12-27:** Connected search to time-specific availability, added same-day future slots, booking confirmation, dated reservation cards, status filters and persisted reschedule, cancel, check-in and check-out actions. Home and reservation queries now run on background tasks.
 - **2026-12-27:** Compiled the booking changes and inspected Reserve and My Reservations at 900 × 680 in the standalone JavaFX preview. Shortened the type filter and adjusted field widths to keep the selected option visible.
+- **2026-12-27:** Finished profile and password changes, fault history, and sign-out. Added password-verified edits to the signed-in student account, background service calls and validation feedback. Inspected all six preview screens at 900 × 680 and corrected classroom illustration scaling.
+- **2026-12-27:** Ran the student JavaFX integration test with the regular suite on Java 21. Of 62 tests, 61 passed, none failed and the opt-in instructor UI test was skipped. StudentDashboardIT verified search, room booking, rescheduling, check-in, check-out, cancellation, fault submission, email and password changes, and sign-out against isolated H2 data.

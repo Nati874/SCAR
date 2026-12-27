@@ -295,6 +295,7 @@ public class StudentDashboard extends BorderPane {
                 return operation.get();
             }
         };
+        feedback.setText("");
         setDisable(true);
         progress.setVisible(true);
         task.setOnSucceeded(event -> {
@@ -452,10 +453,11 @@ public class StudentDashboard extends BorderPane {
                 "/images/college-class-bro.png",
                 "Students in a classroom illustration"
         );
-        classroom.setFitWidth(465);
         classroom.setFitHeight(300);
         StackPane illustration = new StackPane(classroom);
         illustration.setMinWidth(300);
+        illustration.setPrefWidth(465);
+        classroom.fitWidthProperty().bind(javafx.beans.binding.Bindings.min(465, illustration.widthProperty()));
         HBox.setHgrow(illustration, Priority.ALWAYS);
         return illustration;
     }
@@ -491,31 +493,19 @@ public class StudentDashboard extends BorderPane {
 
     private VBox createUpcomingReservationCard() {
         Label heading = styledLabel("Upcoming reservation", 17, Color.WHITE, true);
-        VBox card;
-        if (backendConnected) {
-            Booking next = reservations.stream()
-                    .filter(Booking::upcoming)
-                    .min(java.util.Comparator.comparing(Booking::date)
-                            .thenComparing(Booking::start))
-                    .orElse(null);
-            if (next == null) {
-                card = new VBox(9, heading,
-                        styledLabel("No upcoming reservations", 15, Color.WHITE, true));
-            } else {
-                DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy");
-                DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a");
-                card = new VBox(9, heading,
-                        styledLabel(next.date().format(dateFormat), 20, Color.WHITE, true),
-                        styledLabel(next.start().format(timeFormat) + " - "
-                                + next.end().format(timeFormat), 14, Color.WHITE, false),
-                        styledLabel(next.location() + " · " + next.resource(), 13, Color.WHITE, false));
-            }
+        VBox card = new VBox(9, heading);
+        if (!backendConnected) card.getChildren().add(styledLabel("SAMPLE", 10, "#E4F0FF", true));
+        Booking next = reservations.stream()
+                .filter(Booking::upcoming)
+                .min(java.util.Comparator.comparing(Booking::date).thenComparing(Booking::start))
+                .orElse(null);
+        if (next == null) {
+            card.getChildren().add(styledLabel("No upcoming reservations", 15, Color.WHITE, true));
         } else {
-            Label sampleBadge = styledLabel("SAMPLE", 10, "#E4F0FF", true);
-            Label date = styledLabel("Dec 2, 2026", 20, Color.WHITE, true);
-            Label time = styledLabel("2:00 PM - 3:00 PM", 14, Color.WHITE, false);
-            Label location = styledLabel("Lecture Room 204", 13, Color.WHITE, false);
-            card = new VBox(9, heading, sampleBadge, date, time, location);
+            card.getChildren().addAll(
+                    styledLabel(next.date().format(DAY), 20, Color.WHITE, true),
+                    styledLabel(next.start().format(CLOCK) + " – " + next.end().format(CLOCK), 14, Color.WHITE, false),
+                    styledLabel(next.location() + " · " + next.resource(), 13, Color.WHITE, false));
         }
         card.setAlignment(Pos.CENTER);
         card.setPadding(new Insets(18, 12, 16, 12));
@@ -536,12 +526,9 @@ public class StudentDashboard extends BorderPane {
         long openReports = faultReports.stream()
                 .filter(report -> "OPEN".equals(report.status())).count();
         VBox statusLines = new VBox(13,
-                createStatusLine("Reservations", backendConnected
-                        ? upcoming + " upcoming" : "1 upcoming (sample)"),
-                createStatusLine("Fault reports", backendConnected
-                        ? openReports + " open" : "None recorded"),
-                createStatusLine("Live data", backendConnected
-                        ? "Connected to local services" : "Waiting for backend integration")
+                createStatusLine("Reservations", upcoming + " upcoming"),
+                createStatusLine("Fault reports", openReports + " open"),
+                createStatusLine("Account", backendConnected ? "Student" : "Preview session")
         );
 
         VBox card = new VBox(16, heading, statusLines);
@@ -632,6 +619,7 @@ public class StudentDashboard extends BorderPane {
                     TimeSlot slot = schedule.read(feedback);
                     if (slot == null || !confirm("Confirm reservation", item.name(), slot, "Reserve")) return;
                     bookingFilter = "All";
+                    pageScroll.setVvalue(0);
                     if (backendConnected) {
                         load(feedback, "Could not save reservation", () -> item.equipment()
                                 ? reservationService.reserveEquipment(authenticatedUser, item.id(), slot)
@@ -908,8 +896,8 @@ public class StudentDashboard extends BorderPane {
                         ? faultReportService.reportEquipmentFault(authenticatedUser, target.id(), text)
                         : faultReportService.reportRoomFault(authenticatedUser, target.id(), text), report -> {
                     details.clear();
-                    showFeedback(feedback, "Report submitted. Track its status below.", "#176750");
                     reload.run();
+                    showFeedback(feedback, "Report submitted. Track its status below.", "#176750");
                 });
             } else {
                 faultReports.add(0, new ReportItem(target.label(), text, LocalDate.now(), "OPEN"));
@@ -1023,6 +1011,10 @@ public class StudentDashboard extends BorderPane {
                         : "Preview updated.", "#176750");
             };
             if (backendConnected) {
+                if (current.getLength() == 0) {
+                    showFeedback(feedback, "Enter your current password to save changes.", "#A63E38");
+                    return;
+                }
                 char[] password = current.getText().toCharArray();
                 current.clear();
                 load(feedback, "Could not save your profile", () -> authService.updateStudentProfile(
