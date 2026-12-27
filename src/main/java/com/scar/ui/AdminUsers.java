@@ -138,6 +138,7 @@ record AdminUsers(Admin admin, AdminAccounts accounts, AuthService auth, AdminDa
         confirm.initOwner(dashboard.getScene().getWindow());
         confirm.setHeaderText("Create accounts from " + file.getName() + "?");
         if (confirm.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+            dashboard.message("Importing accounts. Keep this window open until the import finishes.");
             dashboard.run(() -> accounts.importCsv(admin, file.toPath()),
                     count -> dashboard.saved("Imported " + count + " accounts. Password change required on first sign-in."));
         }

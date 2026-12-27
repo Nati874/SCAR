@@ -422,8 +422,14 @@ public final class Main {
                 };
                 update.setOnSucceeded(done -> {
                     Person person = update.getValue();
-                    userSession.signIn(person);
-                    showAuthenticatedHome(person);
+                    try {
+                        userSession.signIn(person);
+                        showAuthenticatedHome(person);
+                    } catch (RuntimeException error) {
+                        userSession.signOut();
+                        LOGGER.error("Could not open dashboard after password change", error);
+                        showLoginScreen();
+                    }
                 });
                 update.setOnFailed(failed -> {
                     clearPasswords(temporary);

@@ -8,6 +8,7 @@ import com.scar.model.LectureRoom;
 import com.scar.model.ResourceStatus;
 import com.scar.model.TimeSlot;
 import com.scar.repository.PersonRepository;
+import com.scar.service.AdminAccounts;
 import com.scar.service.FacilityService;
 import com.scar.service.FaultReportService;
 import com.scar.service.ReservationService;
@@ -33,6 +34,9 @@ final class AdminPreviewData {
         var colleague = people.save(new Instructor("Dawit", null, "Bekele", null,
                 "dawit@example.test", "INS-2"));
         people.save(new Instructor("Sara", null, "Ali", null, "sara@example.test", "INS-3"));
+
+        context.getBean(AdminAccounts.class).create(admin, "Student", "STU-1", "Eden", "Kebede",
+                "eden@example.test", "2", "Computer Science", java.util.UUID.randomUUID().toString());
 
         var networks = facilities.addRoom(admin, new Laboratory("Networks lab", "Block A"));
         var systems = facilities.addRoom(admin, new Laboratory("Systems lab", "Block B"));
