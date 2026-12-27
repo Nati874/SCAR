@@ -380,6 +380,7 @@ public final class Main {
                         facilityService,
                         reservationService,
                         faultReportService,
+                        authService,
                         this::showLoginScreen);
                 primaryStage.setTitle("SCAR | Student Dashboard");
                 primaryStage.setMinWidth(900);

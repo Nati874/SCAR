@@ -54,6 +54,37 @@ public class AuthService {
     }
 
     @Transactional
+    public Student updateStudentProfile(Student actor, String firstName, String lastName,
+                                        String email, char[] currentPassword) {
+        try {
+            if (actor == null || actor.getUserID() == null) {
+                throw new SecurityException("Sign in as a student to edit your profile");
+            }
+            if (firstName == null || firstName.isBlank() || firstName.strip().length() > 100
+                    || lastName == null || lastName.isBlank() || lastName.strip().length() > 100) {
+                throw new IllegalArgumentException("Enter a first and last name of up to 100 characters each.");
+            }
+            String address = email == null ? "" : normalizeEmail(email);
+            if (address.length() > 254 || !address.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                throw new IllegalArgumentException("Enter a valid email address.");
+            }
+            Person verified = authenticate(actor.getEmail(), currentPassword);
+            if (!(verified instanceof Student student) || !actor.getUserID().equals(student.getUserID())) {
+                throw new AuthenticationException();
+            }
+            if (!address.equalsIgnoreCase(student.getEmail()) && personRepository.existsByEmailIgnoreCase(address)) {
+                throw new IllegalArgumentException("That email is already registered.");
+            }
+            student.setFirstName(firstName.strip());
+            student.setLastName(lastName.strip());
+            student.setEmail(address);
+            return personRepository.save(student);
+        } finally {
+            clearPassword(currentPassword);
+        }
+    }
+
+    @Transactional
     public void changePassword(String email, char[] currentPassword, char[] newPassword) {
         try {
             validatePassword(newPassword);

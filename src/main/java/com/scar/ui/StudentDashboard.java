@@ -5,6 +5,8 @@ import com.scar.model.Person;
 import com.scar.model.ReservationStatus;
 import com.scar.model.Student;
 import com.scar.model.TimeSlot;
+import com.scar.service.AuthService;
+import com.scar.service.AuthenticationException;
 import com.scar.service.FacilityService;
 import com.scar.service.FaultReportService;
 import com.scar.service.ReservationService;
@@ -17,6 +19,7 @@ import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
+import javafx.scene.control.PasswordField;
 import javafx.scene.control.ProgressBar;
 import javafx.util.converter.LocalTimeStringConverter;
 import javafx.geometry.Pos;
@@ -88,13 +91,13 @@ public class StudentDashboard extends BorderPane {
     private final FacilityService facilityService;
     private final ReservationService reservationService;
     private final FaultReportService faultReportService;
-    private final Person authenticatedUser;
+    private final AuthService authService;
+    private final Student authenticatedUser;
     private final Runnable onSignOut;
     private Label toolbarInitial;
     private final List<Booking> reservations = new ArrayList<>();
-    private final List<FaultReportPreview> faultReports = new ArrayList<>();
-    private String previewDisplayName = "Nathnael";
-    private String previewEmail = "";
+    private final List<ReportItem> faultReports = new ArrayList<>();
+
     private String bookingFilter = "All";
     private Section activeSection = Section.HOME;
     private ParallelTransition sectionTransition;
@@ -104,7 +107,7 @@ public class StudentDashboard extends BorderPane {
     }
 
     StudentDashboard(String section) {
-        this(null, null, null, null, null, Section.valueOf(section.toUpperCase(Locale.ROOT)));
+        this(null, null, null, null, null, null, Section.valueOf(section.toUpperCase(Locale.ROOT)));
     }
 
     public StudentDashboard(
@@ -112,18 +115,19 @@ public class StudentDashboard extends BorderPane {
             FacilityService facilityService,
             ReservationService reservationService,
             FaultReportService faultReportService,
+            AuthService authService,
             Runnable onSignOut) {
-        this(userSession, facilityService, reservationService, faultReportService, onSignOut, Section.HOME);
+        this(userSession, facilityService, reservationService, faultReportService, authService, onSignOut, Section.HOME);
     }
 
     private StudentDashboard(
             UserSession userSession, FacilityService facilityService,
             ReservationService reservationService, FaultReportService faultReportService,
-            Runnable onSignOut, Section initialSection) {
+            AuthService authService, Runnable onSignOut, Section initialSection) {
         boolean noBackendServices = userSession == null && facilityService == null
-                && reservationService == null && faultReportService == null && onSignOut == null;
+                && reservationService == null && faultReportService == null && authService == null && onSignOut == null;
         boolean allBackendServices = userSession != null && facilityService != null
-                && reservationService != null && faultReportService != null && onSignOut != null;
+                && reservationService != null && faultReportService != null && authService != null && onSignOut != null;
         if (!noBackendServices && !allBackendServices) {
             throw new IllegalArgumentException("All authenticated dashboard services are required");
         }
@@ -133,18 +137,17 @@ public class StudentDashboard extends BorderPane {
         this.reservationService = reservationService;
         this.faultReportService = faultReportService;
         this.onSignOut = onSignOut;
-        authenticatedUser = backendConnected
-                ? userSession.currentUser().orElseThrow(
-                        () -> new SecurityException("A signed-in account is required"))
-                : null;
+        this.authService = authService;
         if (backendConnected) {
-            if (!(authenticatedUser instanceof Student)) {
+            Person person = userSession.currentUser().orElseThrow(
+                    () -> new SecurityException("A signed-in account is required"));
+            if (!(person instanceof Student student)) {
                 throw new SecurityException("The student dashboard requires a student account");
             }
-            previewDisplayName = authenticatedUser.getFirstName() + " "
-                    + authenticatedUser.getLastName();
-            previewEmail = authenticatedUser.getEmail();
+            authenticatedUser = student;
         } else {
+            authenticatedUser = new Student("Nathnael", null, "A.", null,
+                    "student@example.edu", "SAMPLE", 2, "Computer Science");
             reservations.addAll(sampleReservations());
         }
         setStyle("-fx-background-color: " + NAVY + ";");
@@ -185,7 +188,7 @@ public class StudentDashboard extends BorderPane {
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         Button signOut = createNavigationButton(Section.LOG_OUT);
-        signOut.setOnAction(event -> showSection(Section.LOG_OUT));
+        navigationButtons.put(Section.LOG_OUT, signOut);
 
         VBox sidebar = new VBox(0, logo, navigation, spacer, signOut);
         sidebar.setAlignment(Pos.TOP_LEFT);
@@ -265,10 +268,12 @@ public class StudentDashboard extends BorderPane {
         addHoverAnimation(settings, 1.12, 0, 0);
 
         toolbarInitial = styledLabel(
-                previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT),
+                authenticatedUser.getFirstName().substring(0, 1).toUpperCase(Locale.ROOT),
                 16, NAVY, true);
         StackPane avatar = new StackPane(new Circle(21, Color.WHITE), toolbarInitial);
         avatar.setAccessibleText(backendConnected ? "Student profile" : "Sample student profile");
+        avatar.setStyle("-fx-cursor: hand;");
+        avatar.setOnMouseClicked(event -> showSection(Section.PROFILE));
         addHoverAnimation(avatar, 1.08, 0, -2);
 
         Region spacer = new Region();
@@ -364,25 +369,20 @@ public class StudentDashboard extends BorderPane {
             case RESERVATIONS -> createReservationsPage(section);
             case REPORT_FAULT -> createFaultReportPage(section);
             case PROFILE -> createProfilePage(section);
-            case LOG_OUT -> createSignOutPage(section);
+            case LOG_OUT -> createSignOutPage();
         };
     }
 
-    private VBox createSignOutPage(Section section) {
-        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
-        Label description = styledLabel(section.description, 14, NAVY, false);
-        Label notice = styledLabel(
-                backendConnected
-                        ? "Signing out clears your local account session and returns to login."
-                        : "Closing this preview exits the dashboard. No account session is connected.",
-                13, MUTED, false);
+    private VBox createSignOutPage() {
+        Label heading = styledLabel("Sign out of SCAR?", 24, NAVY, true);
+        Label notice = styledLabel(backendConnected
+                ? "Your bookings and reports are saved. Sign in again to see them."
+                : "Closing the preview discards all changes made in this session.", 14, MUTED, false);
         notice.setWrapText(true);
-        StackPane icon = new StackPane(
-                new Circle(32, Color.web("#E8F0FB")),
-                createIcon(section.iconPath, Color.web(NAVY), section.strokedIcon));
-        icon.setAccessibleText("Sign out");
-        addHoverAnimation(icon, 1.08, 0, -2);
-
+        notice.setTextAlignment(javafx.scene.text.TextAlignment.CENTER);
+        ImageView art = imageView("/images/sign-in-pana.png", "Student account");
+        art.setFitHeight(180);
+        art.setFitWidth(260);
         Button close = createActionButton(backendConnected ? "Sign out" : "Close dashboard", () -> {
             setDisable(true);
             FadeTransition fade = new FadeTransition(Duration.millis(260), this);
@@ -398,24 +398,24 @@ public class StudentDashboard extends BorderPane {
             });
             fade.play();
         });
-        Button stay = createActionButton("Stay on dashboard", () -> showSection(Section.HOME));
-        HBox actions = new HBox(12, close, stay);
-        actions.setAlignment(Pos.CENTER_LEFT);
-
-        VBox confirmation = new VBox(14, icon, heading, description, notice, actions);
-        confirmation.setAlignment(Pos.CENTER_LEFT);
-        confirmation.setPadding(new Insets(24));
-        confirmation.setMaxWidth(620);
+        Button stay = secondaryButton("Stay signed in", () -> showSection(Section.HOME));
+        if (!backendConnected) stay.setText("Go back");
+        HBox actions = new HBox(12, stay, close);
+        actions.setAlignment(Pos.CENTER);
+        VBox confirmation = new VBox(18, art, heading, notice, actions);
+        confirmation.setAlignment(Pos.CENTER);
+        confirmation.setPadding(new Insets(30));
+        confirmation.setMaxWidth(530);
         confirmation.setStyle(CARD_STYLE);
-        addHoverAnimation(confirmation, 1.004, 0, -1);
         VBox page = new VBox(confirmation);
-        page.setAlignment(Pos.TOP_LEFT);
+        page.setAlignment(Pos.CENTER);
+        page.setPadding(new Insets(24, 0, 0, 0));
         return page;
     }
 
     private VBox createHomePage() {
         Label dataFeedback = feedbackLabel();
-        Label greeting = styledLabel("Welcome, " + previewDisplayName, 25, Color.BLACK, true);
+        Label greeting = styledLabel("Welcome, " + displayName(), 25, Color.BLACK, true);
         Label subtitle = styledLabel(
                 "Book campus spaces and keep track of your reservations.", 14, NAVY, false);
         VBox welcome = new VBox(3, greeting, subtitle);
@@ -819,18 +819,20 @@ public class StudentDashboard extends BorderPane {
                 .toList();
     }
 
-    private record HomeData(List<Booking> bookings, List<FaultReportPreview> reports) {}
+    private record HomeData(List<Booking> bookings, List<ReportItem> reports) {}
 
-    private List<FaultReportPreview> fetchFaultReports() {
+    private List<ReportItem> fetchFaultReports() {
         return faultReportService.getMyReportSummaries(authenticatedUser).stream()
-                .map(summary -> new FaultReportPreview(
+                .map(summary -> new ReportItem(
                         summary.resourceName() + " · " + summary.location(), summary.details(),
                         summary.reportedAt().toLocalDate(), summary.status().name().replace('_', ' ')))
                 .toList();
     }
 
     private void showServiceError(Label feedback, String operation, Throwable failure) {
-        if (failure instanceof SecurityException
+        if (failure instanceof AuthenticationException) {
+            showFeedback(feedback, "Check your current password and try again.", "#A63E38");
+        } else if (failure instanceof SecurityException
                 || failure instanceof IllegalArgumentException
                 || failure instanceof IllegalStateException) {
             showFeedback(feedback, failure.getMessage(), "#A63E38");
@@ -854,7 +856,7 @@ public class StudentDashboard extends BorderPane {
     }
 
     private String inputStyle() {
-        return "-fx-background-color: white;"
+        return "-fx-background-color: white; -fx-min-height: 36;"
                 + "-fx-background-radius: 10;"
                 + "-fx-border-color: #D7DEE7;"
                 + "-fx-border-radius: 10;"
@@ -862,225 +864,218 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createFaultReportPage(Section section) {
-        ComboBox<String> resourceType = new ComboBox<>();
-        resourceType.getItems().setAll("Room", "Equipment");
-        resourceType.getSelectionModel().selectFirst();
-        resourceType.setAccessibleText("Fault location type");
-        resourceType.setStyle(inputStyle());
+        ComboBox<String> type = new ComboBox<>();
+        type.getItems().setAll("Room", "Equipment");
+        type.getSelectionModel().selectFirst();
+        type.setAccessibleText("Fault location type");
+        type.setStyle(inputStyle());
         ComboBox<ReportResource> resource = new ComboBox<>();
         resource.setAccessibleText("Room or equipment with the fault");
         resource.setStyle(inputStyle());
-        Label feedback = styledLabel("", 13, MUTED, false);
-        feedback.setWrapText(true);
-        Runnable updateResources = () -> {
-            resource.getItems().clear();
-            try {
-                if (backendConnected && "Equipment".equals(resourceType.getValue())) {
-                    facilityService.getEquipment(authenticatedUser).stream()
-                            .map(equipment -> new ReportResource(
-                                    equipment.getEquipmentId(), equipment.getName(), true))
-                            .forEach(resource.getItems()::add);
-                } else if (backendConnected) {
-                    facilityService.getRooms(authenticatedUser).stream()
-                            .map(room -> new ReportResource(
-                                    room.getRoomId(), room.getName(), false))
-                            .forEach(resource.getItems()::add);
-                } else if ("Equipment".equals(resourceType.getValue())) {
-                    resource.getItems().add(new ReportResource(null, "Projector 08", true));
-                } else {
-                    resource.getItems().setAll(
-                            new ReportResource(null, "Lecture Room 204", false),
-                            new ReportResource(null, "Computer Lab 3", false),
-                            new ReportResource(null, "Study Room 12", false));
-                }
-                resource.getSelectionModel().selectFirst();
-                if (backendConnected && resource.getItems().isEmpty()) {
-                    showFeedback(feedback, "No matching facilities are available.", MUTED);
-                }
-            } catch (RuntimeException failure) {
-                showServiceError(feedback, "Could not load facilities", failure);
-            }
-        };
-        resourceType.setOnAction(event -> updateResources.run());
-
+        resource.setPromptText("Select a resource");
+        resource.setPrefWidth(350);
         TextArea details = new TextArea();
-        details.setPromptText("Describe the issue and where it is happening.");
+        details.setPromptText("What went wrong? Include the exact location if possible.");
         details.setAccessibleText("Fault description");
         details.setWrapText(true);
-        details.setPrefRowCount(5);
+        details.setPrefRowCount(4);
         details.setStyle(inputStyle());
-
-        updateResources.run();
-        VBox reportHistory = new VBox(10);
-        updateFaultReportHistory(reportHistory);
-        VBox form = new VBox(12,
-                new HBox(12,
-                        labeledControl("Location type", resourceType),
-                        labeledControl("Room or equipment", resource)),
-                labeledControl("Issue details", details),
-                createActionButton("Submit report", () ->
-                        submitFaultReport(resourceType, resource, details, feedback, reportHistory)),
-                feedback);
-        form.setPadding(new Insets(18));
-        form.setStyle(CARD_STYLE);
-        addHoverAnimation(form, 1.004, 0, -1);
-
-        VBox page = new VBox(16,
-                sectionHeader(section),
-                styledLabel("Report details", 17, NAVY, true),
-                form,
-                styledLabel(backendConnected ? "My Reports" : "Reports in this session",
-                        17, NAVY, true),
-                reportHistory);
-        page.setAlignment(Pos.TOP_LEFT);
-        page.setFillWidth(true);
-        return page;
-    }
-
-    private void submitFaultReport(
-            ComboBox<String> resourceType,
-            ComboBox<ReportResource> resource,
-            TextArea details,
-            Label feedback,
-            VBox reportHistory) {
-        String reportDetails = details.getText().trim();
-        ReportResource selectedResource = resource.getValue();
-        if (selectedResource == null) {
-            showFeedback(feedback, "Choose the room or equipment with the issue.", "#A63E38");
-            return;
-        }
-        if (reportDetails.length() < 10 || reportDetails.length() > 1000) {
-            showFeedback(feedback,
-                    "Describe the issue in 10 to 1000 characters.", "#A63E38");
-            return;
-        }
-
-        if (backendConnected) {
-            try {
-                if (selectedResource.equipment()) {
-                    faultReportService.reportEquipmentFault(
-                            authenticatedUser, selectedResource.id(), reportDetails);
-                } else {
-                    faultReportService.reportRoomFault(
-                            authenticatedUser, selectedResource.id(), reportDetails);
-                }
-                faultReports.clear();
-                faultReports.addAll(fetchFaultReports());
-                details.clear();
-                updateFaultReportHistory(reportHistory);
-                showFeedback(feedback, "Fault report submitted.", "#27866B");
-            } catch (RuntimeException failure) {
-                showServiceError(feedback, "Could not submit fault report", failure);
+        Label counter = styledLabel("", 12, MUTED, false);
+        counter.textProperty().bind(details.lengthProperty().asString("%d / 1000"));
+        Label feedback = feedbackLabel();
+        VBox history = new VBox(12);
+        history.setId("fault-report-history");
+        Runnable reload = () -> {
+            if (backendConnected) {
+                load(feedback, "Could not refresh reports", this::fetchFaultReports, reports -> {
+                    faultReports.clear();
+                    faultReports.addAll(reports);
+                    updateFaultReportHistory(history);
+                });
+            } else {
+                updateFaultReportHistory(history);
             }
-            return;
+        };
+        Button submit = createActionButton("Submit report", () -> {
+            String text = details.getText().strip();
+            ReportResource target = resource.getValue();
+            if (target == null) {
+                showFeedback(feedback, "Choose a room or equipment first.", "#A63E38");
+            } else if (text.length() < 10 || text.length() > 1000) {
+                showFeedback(feedback, "Describe the issue in 10 to 1000 characters.", "#A63E38");
+            } else if (backendConnected) {
+                load(feedback, "Could not submit report", () -> target.equipment()
+                        ? faultReportService.reportEquipmentFault(authenticatedUser, target.id(), text)
+                        : faultReportService.reportRoomFault(authenticatedUser, target.id(), text), report -> {
+                    details.clear();
+                    showFeedback(feedback, "Report submitted. Track its status below.", "#176750");
+                    reload.run();
+                });
+            } else {
+                faultReports.add(0, new ReportItem(target.label(), text, LocalDate.now(), "OPEN"));
+                details.clear();
+                showFeedback(feedback, "Preview report added for this session.", "#176750");
+                reload.run();
+            }
+        });
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox actions = new HBox(12, submit, spacer, counter);
+        actions.setAlignment(Pos.CENTER_LEFT);
+        VBox form = card(new HBox(12, labeledControl("Type", type), labeledControl("Resource", resource)),
+                labeledControl("Issue details", details), actions, feedback);
+        List<ReportResource> choices = new ArrayList<>();
+        Runnable selectType = () -> {
+            boolean equipment = "Equipment".equals(type.getValue());
+            resource.setValue(null);
+            resource.getItems().setAll(choices.stream().filter(r -> r.equipment() == equipment).toList());
+            resource.setPromptText(resource.getItems().isEmpty() ? "No matching resources" : "Select a resource");
+            submit.setDisable(resource.getItems().isEmpty());
+            feedback.setText("");
+        };
+        type.setOnAction(event -> selectType.run());
+        if (backendConnected) {
+            load(feedback, "Could not load facilities", this::reportResources, items -> {
+                choices.addAll(items);
+                selectType.run();
+                reload.run();
+            });
+        } else {
+            sampleResources().forEach(r -> choices.add(new ReportResource(null, r.name(), r.equipment())));
+            selectType.run();
+            reload.run();
         }
-
-        faultReports.add(new FaultReportPreview(
-                resourceType.getValue() + ": " + selectedResource.label(),
-                reportDetails, LocalDate.now(), "SUBMITTED"));
-        details.clear();
-        updateFaultReportHistory(reportHistory);
-        showFeedback(feedback,
-                "Preview report added. It has not been sent to facilities staff.", "#27866B");
+        return new VBox(16, sectionHeader(section), form, styledLabel("My reports", 17, NAVY, true), history);
     }
 
-    private void updateFaultReportHistory(VBox reportHistory) {
-        reportHistory.setId("fault-report-history");
-        reportHistory.getChildren().clear();
-        if (faultReports.isEmpty()) {
-            Label emptyState = styledLabel(
-                    backendConnected
-                            ? "No fault reports yet."
-                            : "No fault reports have been added in this session.",
-                    13, MUTED, false);
-            emptyState.setPadding(new Insets(18));
-            emptyState.setStyle(CARD_STYLE);
-            reportHistory.getChildren().add(emptyState);
-            return;
-        }
+    private List<ReportResource> reportResources() {
+        List<ReportResource> choices = new ArrayList<>();
+        facilityService.getRooms(authenticatedUser).forEach(room -> choices.add(new ReportResource(
+                room.getRoomId(), room.getName() + " · " + room.getBlock(), false)));
+        facilityService.getEquipment(authenticatedUser).forEach(item -> choices.add(new ReportResource(
+                item.getEquipmentId(), item.getName() + " · #" + item.getEquipmentId(), true)));
+        return choices;
+    }
 
-        for (int index = faultReports.size() - 1; index >= 0; index--) {
-            FaultReportPreview report = faultReports.get(index);
-            Label location = styledLabel(report.resource(), 14, NAVY, true);
-            Label description = styledLabel(report.details(), 13, MUTED, false);
-            description.setWrapText(true);
-            Label status = styledLabel(
-                    report.reportedOn().format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
-                            + "  -  " + report.status(),
-                    11, "#27866B", true);
-            VBox card = new VBox(8, location, description, status);
-            card.setPadding(new Insets(16));
-            card.setStyle(CARD_STYLE);
-            addHoverAnimation(card, 1.006, 0, -1);
-            reportHistory.getChildren().add(card);
+    private void updateFaultReportHistory(VBox history) {
+        history.getChildren().clear();
+        if (faultReports.isEmpty()) {
+            history.getChildren().add(emptyState("No reports yet. Your submissions will appear here."));
         }
+        for (ReportItem report : faultReports) {
+            Label resource = styledLabel(report.resource(), 15, NAVY, true);
+            resource.setWrapText(true);
+            resource.setMaxWidth(Double.MAX_VALUE);
+            HBox.setHgrow(resource, Priority.ALWAYS);
+            Label status = switch (report.status()) {
+                case "RESOLVED" -> badge("Resolved", "#176750", "#DCF5EA");
+                case "IN PROGRESS" -> badge("In progress", "#24599A", "#E8F0FB");
+                default -> badge("Open", "#93481A", "#FFEFDC");
+            };
+            HBox header = new HBox(12, resource, status);
+            header.setAlignment(Pos.CENTER_LEFT);
+            Label description = styledLabel(report.details(), 14, NAVY, false);
+            description.setWrapText(true);
+            history.getChildren().add(card(header, description,
+                    styledLabel(report.reportedOn().format(DAY), 12, MUTED, false)));
+        }
+    }
+
+    private String displayName() {
+        return authenticatedUser.getFirstName() + " " + authenticatedUser.getLastName();
     }
 
     private VBox createProfilePage(Section section) {
-        Label initial = styledLabel(
-                previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT),
-                22, NAVY, true);
-        StackPane avatar = new StackPane(new Circle(34, Color.web("#E8F0FB")), initial);
-        avatar.setAccessibleText("Profile initials");
-        addHoverAnimation(avatar, 1.06, 0, -2);
-        Label displayName = styledLabel(previewDisplayName, 17, NAVY, true);
-        Label accountType = styledLabel("Student account preview", 12, MUTED, false);
-        VBox identity = new VBox(4, displayName, accountType);
-        HBox identityHeader = new HBox(14, avatar, identity);
-        identityHeader.setAlignment(Pos.CENTER_LEFT);
-
-        TextField nameField = new TextField(previewDisplayName);
-        nameField.setAccessibleText("Student display name");
-        nameField.setStyle(inputStyle());
-        TextField emailField = new TextField(previewEmail);
-        emailField.setPromptText("Not connected");
-        emailField.setAccessibleText("Student email");
-        emailField.setStyle(inputStyle());
-        Label feedback = styledLabel("", 13, MUTED, false);
-        feedback.setWrapText(true);
-
-        VBox profileCard = new VBox(14,
-                identityHeader,
-                labeledControl("Display name", nameField),
-                labeledControl("Email address (optional)", emailField),
-                createActionButton("Save profile preview", () -> saveProfilePreview(
-                        nameField, emailField, displayName, initial, feedback)),
-                feedback);
-        profileCard.setPadding(new Insets(20));
-        profileCard.setMaxWidth(620);
-        profileCard.setStyle(CARD_STYLE);
-        addHoverAnimation(profileCard, 1.004, 0, -1);
-
-        VBox page = new VBox(16, sectionHeader(section), profileCard);
-        page.setAlignment(Pos.TOP_LEFT);
-        page.setFillWidth(true);
+        Label initial = styledLabel(toolbarInitial.getText(), 23, NAVY, true);
+        Label name = styledLabel(displayName(), 18, NAVY, true);
+        Label studentInfo = styledLabel(authenticatedUser.getUserID() + "  ·  "
+                + authenticatedUser.getMajor() + "  ·  Year " + authenticatedUser.getYear(), 13, MUTED, false);
+        studentInfo.setWrapText(true);
+        HBox identity = new HBox(14, new StackPane(new Circle(29, Color.web("#FFE6E1")), initial),
+                new VBox(5, name, studentInfo));
+        identity.setAlignment(Pos.CENTER_LEFT);
+        TextField first = new TextField(authenticatedUser.getFirstName());
+        TextField last = new TextField(authenticatedUser.getLastName());
+        TextField email = new TextField(authenticatedUser.getEmail());
+        for (TextField field : List.of(first, last, email)) field.setStyle(inputStyle());
+        Label feedback = feedbackLabel();
+        PasswordField current = passwordField("Confirm changes with your password");
+        Button save = createActionButton(backendConnected ? "Save changes" : "Update preview", () -> {
+            String given = first.getText().strip();
+            String family = last.getText().strip();
+            String address = email.getText().strip().toLowerCase(Locale.ROOT);
+            if (given.isEmpty() || family.isEmpty() || given.length() > 100 || family.length() > 100
+                    || address.length() > 254 || !address.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                showFeedback(feedback, "Enter both names and a valid email address.", "#A63E38");
+                return;
+            }
+            Runnable saved = () -> {
+                authenticatedUser.setFirstName(given);
+                authenticatedUser.setLastName(family);
+                authenticatedUser.setEmail(address);
+                first.setText(given);
+                last.setText(family);
+                email.setText(address);
+                name.setText(displayName());
+                initial.setText(given.substring(0, 1).toUpperCase(Locale.ROOT));
+                toolbarInitial.setText(initial.getText());
+                showFeedback(feedback, backendConnected ? "Profile saved. Use this email to sign in."
+                        : "Preview updated.", "#176750");
+            };
+            if (backendConnected) {
+                char[] password = current.getText().toCharArray();
+                current.clear();
+                load(feedback, "Could not save your profile", () -> authService.updateStudentProfile(
+                        authenticatedUser, given, family, address, password), updated -> saved.run());
+            } else {
+                saved.run();
+            }
+        });
+        VBox form = card(identity, new HBox(12, labeledControl("First name", first),
+                labeledControl("Last name", last)), labeledControl("Sign-in email", email));
+        if (backendConnected) form.getChildren().add(labeledControl("Current password", current));
+        form.getChildren().addAll(save, feedback);
+        VBox page = new VBox(16, sectionHeader(section), form);
+        if (backendConnected) page.getChildren().add(passwordCard());
         return page;
     }
 
-    private void saveProfilePreview(
-            TextField nameField,
-            TextField emailField,
-            Label displayName,
-            Label initial,
-            Label feedback) {
-        String name = nameField.getText().trim();
-        String email = emailField.getText().trim();
-        if (name.isBlank()) {
-            showFeedback(feedback, "Enter a display name.", "#A63E38");
-            return;
-        }
-        if (!email.isEmpty() && !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
-            showFeedback(feedback, "Enter a valid email address or leave it blank.", "#A63E38");
-            return;
-        }
+    private PasswordField passwordField(String hint) {
+        PasswordField field = new PasswordField();
+        field.setPromptText(hint);
+        field.setAccessibleText(hint);
+        field.setStyle(inputStyle());
+        return field;
+    }
 
-        previewDisplayName = name;
-        previewEmail = email;
-        displayName.setText(previewDisplayName);
-        initial.setText(previewDisplayName.substring(0, 1).toUpperCase(Locale.ROOT));
-        toolbarInitial.setText(initial.getText());
-        showFeedback(feedback,
-                "Preview updated for this dashboard session only.", "#27866B");
+    private VBox passwordCard() {
+        PasswordField current = passwordField("Your current password");
+        PasswordField next = passwordField("12 to 1024 characters");
+        PasswordField confirm = passwordField("Repeat the new password");
+        Label feedback = feedbackLabel();
+        Button change = createActionButton("Change password", () -> {
+            if (!next.getText().equals(confirm.getText())) {
+                showFeedback(feedback, "The new passwords do not match.", "#A63E38");
+                return;
+            }
+            if (next.getLength() < 12 || next.getLength() > 1024 || current.getLength() == 0) {
+                showFeedback(feedback, "Enter your current password and a new one of 12 to 1024 characters.", "#A63E38");
+                return;
+            }
+            char[] oldPassword = current.getText().toCharArray();
+            char[] newPassword = next.getText().toCharArray();
+            current.clear();
+            next.clear();
+            confirm.clear();
+            load(feedback, "Could not change password", () -> {
+                authService.changePassword(authenticatedUser.getEmail(), oldPassword, newPassword);
+                return "Password changed.";
+            }, message -> showFeedback(feedback, message, "#176750"));
+        });
+        return card(styledLabel("Account security", 17, NAVY, true),
+                labeledControl("Current password", current),
+                new HBox(12, labeledControl("New password", next), labeledControl("Confirm password", confirm)),
+                change, feedback);
     }
 
     private VBox createReservationsPage(Section section) {
@@ -1326,7 +1321,7 @@ public class StudentDashboard extends BorderPane {
         }
     }
 
-    private record FaultReportPreview(
+    private record ReportItem(
             String resource, String details, LocalDate reportedOn, String status) {
     }
 
