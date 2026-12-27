@@ -8,6 +8,30 @@ The local H2 file had no people, credentials or operational records to clear. An
 
 Run `python tools/prepare_sample_people.py PATH_TO_XLSX` with the six tab-separated administrator ID and name pairs on standard input. The script reads column B, skips the header and writes a private local directory under `data/`. It refuses to overwrite an existing directory file. Never commit this file or the source workbook.
 
+### Verified local database, 27 December 2026
+
+The sample data task is complete. The normal local database is `data/scardb.mv.db`. The JavaFX preview still uses disposable data. The source roster, private directory, database and backup are excluded from Git. The database must remain local because these demo credentials are predictable.
+
+| Role | People | First sign-in |
+| --- | ---: | --- |
+| Student | 80 | Password change required |
+| Instructor | 20 | Password change required |
+| Administrator | 6 | Normal sign-in |
+| Total | 106 | 106 distinct emails and 106 salted password hashes |
+
+All 100 selected names and the six supplied administrator name and ID pairs matched the persisted rows. Birth dates are synthetic. No rooms, reservations, equipment or reports were added as part of this people-only import.
+
+**Reproduction on an isolated machine**
+
+1. Prepare `data/sample-people.txt` as described above. Keep the directory private and use only disposable data.
+2. With H2 closed, copy an empty SCAR database to `data/scar-sample-stage.mv.db`. Keep an independent backup. The builder checks the staging URL and refuses a nonempty people table.
+3. Run `mvn "-Dtest=SampleDatabaseIT" "-Dscar.buildSample=true" test` on Java 21. Flyway validates the staging copy. The 106 rows and credentials load in one transaction.
+4. Run `mvn "-Dtest=SampleLoginIT" "-Dscar.verifySample=true" test` separately to check the persisted accounts. Before installing the closed staging copy, verify that the destination is unchanged from its backup. Keep the backup for rollback.
+
+The verified pre-import snapshot is `data/scardb-before-roster-20261227.mv.db`. Restoring it replaces the demo accounts and all later changes. No automatic reset runs at startup.
+
+### Earlier schema milestone
+
 - **Roadmap:** All 21 listed schema/configuration items are implemented and pushed; the latest implementation batch includes `1d70624`. The five earlier pending SQL tracker items are reconciled below.
 - **Estimated completion:** schema ~95%, configuration ~90%, combined ~93%. Scope-based estimates, not measured metrics; legacy database backup-copy verification remains.
 - **Verification:** Full Maven test suite passes: 52 tests, 0 failures/errors, using the available Java 21 runtime with Java 17 compilation. Java 27 is beyond the current Byte Buddy version's supported class-file level and fails Mockito setup in `ReservationServiceTest`.
@@ -56,9 +80,9 @@ Earlier reservation-decision documentation is in `0bdae00` (Guluma14). Commits 1
 
 - **10 application tables:** `people`, `students`, `instructors`, `admins`, `account_credentials`, `rooms`, `equipment`, `reservations`, `fault_reports`, and `reservation_events`. Flyway also creates its internal history table.
 - **14 declared foreign keys:** 5 in V1, 3 in V3, 3 in V4, 1 in V5, and 2 in V6.
-- Flyway V1-V6 own the schema; Hibernate validates it. Repository and application tests use Flyway migrations. The separate `model_tables.sql` test remains only as the seven-table pre-Flyway legacy fixture.
+- Flyway V1-V8 own the schema. V7 added first-login password state and optimistic credential versioning. V8 added optional room capacity and features. Hibernate validates it. Repository and application tests use Flyway migrations. The separate `model_tables.sql` test remains only as the seven-table pre-Flyway legacy fixture.
 - V6 stores append-only reservation lifecycle events with actor, timestamp, and before/after state snapshots; indexes support chronological admin history and filtering by reservation or actor.
-- H2 is file-backed by default; `legacy-db-baseline` is opt-in. SQL initialization, SQL logging, H2 console, and web mode are disabled by default. No source seed script/sample dataset exists.
+- H2 is file-backed by default; `legacy-db-baseline` is opt-in. SQL initialization, SQL logging, H2 console, and web mode are disabled by default. The local test fixture is opt-in and does not ship with the database or personal data.
 
 ## Fault-report implementation decisions
 
@@ -79,10 +103,10 @@ Commits 1-3 use `Gech1010 <gechtujuba2@gmail.com>`; commits 4-5 now use `Guluma1
 ## Remaining risks
 
 - Utilization percentages are intentionally not reported until operating hours, capacity, and time-zone policy are defined.
-- No physical `data/scardb` was available for audit. Test legacy migration against a backup copy before rollout; V2 constraints may reject pre-existing out-of-scope values.
+- The local V8 backup passed a migration and validation check on a disposable copy. A pre-Flyway fixture passed the legacy upgrade test. Validate any other legacy database on a separate copy before rollout.
 - Confirm deployment database requirements before production configuration.
 
-## Reservation audit addition
+## Reservation audit addition (historical V6 results)
 
 - Implemented in the current backend work batch: Flyway V6, append-only event model/repository, admin-filtered/paginated audit reads, and status/resource-type count summaries.
 - Migration verification expects six fresh-database migrations and five migrations after legacy baseline V1; all 52 Maven tests pass.
