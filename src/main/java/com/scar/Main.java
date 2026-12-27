@@ -1,6 +1,7 @@
 package com.scar;
 
-import com.scar.model.Action;
+import com.scar.ui.AdminDashboard;
+import com.scar.service.AdminCatalog;
 import com.scar.model.Admin;
 import com.scar.model.Instructor;
 import com.scar.model.Person;
@@ -59,9 +60,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 
 public final class Main {
     private Main() {
@@ -401,74 +400,21 @@ public final class Main {
                 return;
             }
 
-            Set<Action> permissions = authService.permissionsFor(person);
-            String permissionSummary = permissions.stream()
-                    .map(action -> action.name().replace('_', ' ').toLowerCase(Locale.ROOT))
-                    .sorted()
-                    .collect(java.util.stream.Collectors.joining(", "));
-
-            Label heading = new Label("Welcome, " + person.getFirstName());
-            heading.setFont(Font.font(uiBoldFont.getName(), 32));
-            heading.setTextFill(Color.web(CORAL));
-
-            Label role = new Label(roleName(person));
-            role.setFont(Font.font(uiBoldFont.getName(), 20));
-            role.setTextFill(Color.web(NAVY));
-
-            Label account = new Label(person.getEmail());
-            account.setFont(Font.font(UI_FONT, 15));
-            account.setTextFill(Color.web("#555555"));
-
-            Label accessHeading = new Label("Authorized actions");
-            accessHeading.setFont(Font.font(uiBoldFont.getName(), 17));
-            Label access = new Label(permissionSummary);
-            access.setWrapText(true);
-            access.setMaxWidth(620);
-            access.setFont(Font.font(UI_FONT, 14));
-
-            Label progress = new Label(
-                    "Your role and permissions come from your saved account. "
-                            + "Reservation, room, and report screens are being connected next."
-            );
-            progress.setWrapText(true);
-            progress.setMaxWidth(620);
-            progress.setTextFill(Color.web("#555555"));
-
-            Label feedback = new Label();
-            feedback.setWrapText(true);
-
-            Button changePassword = new Button("Change Password");
-            Button signOut = new Button("Sign Out");
-            changePassword.setOnAction(event ->
-                    showChangePasswordDialog(person, feedback, changePassword));
-            signOut.setOnAction(event -> {
-                userSession.signOut();
-                showLoginScreen();
-            });
-
-            HBox actions = new HBox(12, changePassword, signOut);
-            actions.setAlignment(Pos.CENTER);
-            VBox content = new VBox(14,
-                    heading, role, account, accessHeading, access, progress, feedback, actions);
-            content.setAlignment(Pos.CENTER);
-            content.setPadding(new Insets(36));
-            content.setMaxWidth(720);
-
-            BorderPane page = new BorderPane(content);
-            page.setStyle("-fx-background-color: #F3F5F9;");
-            primaryStage.setTitle("SCAR | " + roleName(person));
-            primaryStage.setScene(new Scene(page, SCREEN_WIDTH, SCREEN_HEIGHT));
-        }
-
-        private String roleName(Person person) {
-            if (person instanceof Admin) {
-                return "Administrator";
-            }
-            if (person instanceof Instructor) {
-                return "Instructor";
-            }
-            if (person instanceof Student) {
-                return "Student";
+            if (person instanceof Admin admin) {
+                AdminDashboard dashboard = new AdminDashboard(admin,
+                        applicationContext.getBean(AdminCatalog.class), facilityService, faultReportService,
+                        (feedback, button) -> showChangePasswordDialog(admin, feedback, button),
+                        () -> {
+                            userSession.signOut();
+                            showLoginScreen();
+                        });
+                primaryStage.setTitle("SCAR | Admin Dashboard");
+                primaryStage.setMinWidth(980);
+                primaryStage.setMinHeight(680);
+                primaryStage.setScene(new Scene(dashboard, 1220, 840));
+                primaryStage.setWidth(1220);
+                primaryStage.setHeight(840);
+                return;
             }
             throw new IllegalStateException("The authenticated account has an unsupported role");
         }
