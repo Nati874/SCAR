@@ -61,6 +61,9 @@ public final class AdminDashboard extends BorderPane {
         Button overview = link("Overview", "M2 2H9V9H2ZM13 2H20V9H13ZM2 13H9V20H2ZM13 13H20V20H13Z",
                 () -> load(() -> catalog.overview(admin, LocalDate.now()),
                         data -> display(AdminOverview.page(admin.getFirstName(), data))));
+        link("Fault reports", "M11 2L21 20H1ZM11 8V13M11 15V17",
+                () -> load(() -> faults.getAdminReports(admin),
+                        reports -> display(AdminReports.page(reports, admin, faults, this))));
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         Button exit = nav("Sign out", "M10 2H2V20H10M14 6L20 11L14 16M20 11H7");

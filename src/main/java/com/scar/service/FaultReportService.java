@@ -75,6 +75,22 @@ public class FaultReportService {
                 : faultReportRepository.findAllByStatusOrderByReportedAtDesc(status);
     }
 
+    @Transactional(readOnly = true)
+    public List<AdminReport> getAdminReports(Person actor) {
+        return getReports(actor, null).stream().map(report -> {
+            Person reporter = report.getReportedBy();
+            Equipment equipment = report.getEquipment();
+            Room room = equipment == null ? report.getRoom() : equipment.getRoom();
+            String location = room == null ? "No room assigned" : room.getName() + " / " + room.getBlock();
+            return new AdminReport(toSummary(report), location,
+                    reporter.getFirstName() + " " + reporter.getLastName() + " (" + reporter.getUserID() + ")",
+                    report.getResolvedAt());
+        }).toList();
+    }
+
+    public record AdminReport(FaultReportSummary summary, String location, String reporter,
+                              java.time.LocalDateTime resolvedAt) {}
+
     @Transactional
     public FaultReport startWork(Person actor, long reportId) {
         requireActor(actor, Action.MANAGE_FAULT_REPORTS);
