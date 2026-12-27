@@ -9,6 +9,8 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -34,9 +36,11 @@ import java.io.InputStream;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class StudentDashboard extends BorderPane {
@@ -54,10 +58,12 @@ public class StudentDashboard extends BorderPane {
     private final Map<Section, Button> navigationButtons = new EnumMap<>(Section.class);
     private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
     private final Label searchFeedback = new Label();
+    private final List<ReservationPreview> reservations = new ArrayList<>();
     private Section activeSection = Section.HOME;
     private ParallelTransition sectionTransition;
 
     public StudentDashboard() {
+        reservations.addAll(sampleReservations());
         setStyle("-fx-background-color: " + NAVY + ";");
         setLeft(createSidebar());
         setCenter(content);
@@ -251,7 +257,28 @@ public class StudentDashboard extends BorderPane {
     }
 
     private Node createPage(Section section) {
-        return section == Section.HOME ? createHomePage() : createSectionPage(section);
+        return switch (section) {
+            case HOME -> createHomePage();
+            case RESERVE -> createReservePage(section);
+            case RESERVATIONS -> createReservationsPage(section);
+            default -> createSectionPage(section);
+        };
+    }
+
+    private VBox createSectionPage(Section section) {
+        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
+        Label description = styledLabel(section.description, 14, NAVY, false);
+        Label integration = styledLabel(
+                "This section is a preview. Live information and actions are waiting for backend integration.",
+                14, MUTED, false
+        );
+        integration.setWrapText(true);
+
+        VBox preview = new VBox(14, heading, description, integration);
+        preview.setPadding(new Insets(28));
+        preview.setMaxWidth(660);
+        preview.setStyle(CARD_STYLE);
+        return new VBox(preview);
     }
 
     private VBox createHomePage() {
@@ -366,24 +393,169 @@ public class StudentDashboard extends BorderPane {
         return line;
     }
 
-    private VBox createSectionPage(Section section) {
-        if (section == Section.RESERVATIONS) {
-            return createReservationsPage(section);
-        }
-
+    private VBox createReservePage(Section section) {
         Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
         Label description = styledLabel(section.description, 14, NAVY, false);
-        Label integration = styledLabel(
-                "This section is a preview. Live information and actions are waiting for backend integration.",
-                14, MUTED, false
+        Label sampleNotice = styledLabel(
+                "PREVIEW CATALOG - Reservations are kept in this dashboard session only.",
+                12, MUTED, true
         );
-        integration.setWrapText(true);
+        sampleNotice.setWrapText(true);
 
-        VBox preview = new VBox(14, heading, description, integration);
-        preview.setPadding(new Insets(28));
-        preview.setMaxWidth(660);
-        preview.setStyle(CARD_STYLE);
-        return new VBox(preview);
+        DatePicker datePicker = new DatePicker(LocalDate.now().plusDays(1));
+        datePicker.setAccessibleText("Reservation date");
+        datePicker.setStyle(inputStyle());
+        ComboBox<String> startTime = new ComboBox<>();
+        startTime.getItems().setAll("9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:00 PM");
+        startTime.getSelectionModel().select("10:00 AM");
+        startTime.setAccessibleText("Reservation start time");
+        startTime.setStyle(inputStyle());
+        ComboBox<String> endTime = new ComboBox<>();
+        endTime.getItems().setAll("10:00 AM", "11:00 AM", "12:00 PM", "2:00 PM", "3:00 PM", "4:00 PM");
+        endTime.getSelectionModel().select("11:00 AM");
+        endTime.setAccessibleText("Reservation end time");
+        endTime.setStyle(inputStyle());
+        ComboBox<String> categoryFilter = new ComboBox<>();
+        categoryFilter.getItems().setAll("All resources", "Rooms", "Equipment");
+        categoryFilter.getSelectionModel().selectFirst();
+        categoryFilter.setAccessibleText("Filter catalog by resource type");
+        categoryFilter.setStyle(inputStyle());
+
+        HBox bookingControls = new HBox(12,
+                labeledControl("Date", datePicker),
+                labeledControl("Start", startTime),
+                labeledControl("End", endTime),
+                labeledControl("Type", categoryFilter));
+        bookingControls.setAlignment(Pos.CENTER_LEFT);
+        for (Node control : bookingControls.getChildren()) {
+            HBox.setHgrow(control, Priority.ALWAYS);
+        }
+
+        Label feedback = styledLabel("", 13, MUTED, false);
+        feedback.setWrapText(true);
+        VBox scheduleCard = new VBox(12,
+                styledLabel("Choose a time", 17, NAVY, true),
+                bookingControls,
+                feedback);
+        scheduleCard.setPadding(new Insets(18));
+        scheduleCard.setStyle(CARD_STYLE);
+        addHoverAnimation(scheduleCard, 1.005, 0, -1);
+
+        VBox resourceList = new VBox(12);
+        Runnable refresh = () -> showReserveResources(
+                categoryFilter.getValue(), datePicker, startTime, endTime, feedback, resourceList);
+        categoryFilter.setOnAction(event -> refresh.run());
+        refresh.run();
+
+        VBox page = new VBox(16, heading, description, sampleNotice, scheduleCard, resourceList);
+        page.setAlignment(Pos.TOP_LEFT);
+        page.setFillWidth(true);
+        return page;
+    }
+
+    private VBox labeledControl(String title, Node control) {
+        Label label = styledLabel(title, 12, MUTED, true);
+        if (control instanceof javafx.scene.control.Control input) {
+            input.setMaxWidth(Double.MAX_VALUE);
+        }
+        VBox field = new VBox(5, label, control);
+        HBox.setHgrow(field, Priority.ALWAYS);
+        return field;
+    }
+
+    private void showReserveResources(
+            String category,
+            DatePicker datePicker,
+            ComboBox<String> startTime,
+            ComboBox<String> endTime,
+            Label feedback,
+            VBox resourceList) {
+        List<ReservationResource> resources = sampleResources().stream()
+                .filter(resource -> "All resources".equals(category)
+                        || ("Rooms".equals(category) && !"Equipment".equals(resource.category()))
+                        || ("Equipment".equals(category) && "Equipment".equals(resource.category())))
+                .toList();
+        resourceList.getChildren().clear();
+
+        for (ReservationResource resource : resources) {
+            Label title = styledLabel(resource.name(), 16, NAVY, true);
+            Label metadata = styledLabel(
+                    resource.category() + "  ·  " + resource.location()
+                            + "  ·  Capacity " + resource.capacity(),
+                    12, MUTED, false);
+            Label availability = styledLabel("Available", 12, "#27866B", true);
+            VBox details = new VBox(6, title, metadata, availability);
+            HBox.setHgrow(details, Priority.ALWAYS);
+
+            Button reserve = createActionButton("Reserve", () -> reserveResource(
+                    resource, datePicker, startTime, endTime, feedback));
+            HBox row = new HBox(16, details, reserve);
+            row.setAlignment(Pos.CENTER_LEFT);
+            row.setPadding(new Insets(16));
+            row.setStyle(CARD_STYLE);
+            addHoverAnimation(row, 1.008, 0, -2);
+            resourceList.getChildren().add(row);
+        }
+    }
+
+    private void reserveResource(
+            ReservationResource resource,
+            DatePicker datePicker,
+            ComboBox<String> startTime,
+            ComboBox<String> endTime,
+            Label feedback) {
+        LocalDate date = datePicker.getValue();
+        if (date == null || !date.isAfter(LocalDate.now())) {
+            showFeedback(feedback, "Choose a future date for this preview reservation.", "#A63E38");
+            return;
+        }
+        if (startTime.getValue() == null || endTime.getValue() == null) {
+            showFeedback(feedback, "Choose both a start and end time.", "#A63E38");
+            return;
+        }
+
+        DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
+        LocalTime start = LocalTime.parse(startTime.getValue(), timeFormat);
+        LocalTime end = LocalTime.parse(endTime.getValue(), timeFormat);
+        if (!end.isAfter(start)) {
+            showFeedback(feedback, "The end time must be later than the start time.", "#A63E38");
+            return;
+        }
+
+        String category = "Equipment".equals(resource.category())
+                ? "EQUIPMENT"
+                : resource.category().toUpperCase(Locale.ROOT);
+        reservations.add(new ReservationPreview(
+                resource.name(), category, resource.location(), date, start, end,
+                "RESERVED", "#2865B1", "#E8F0FB"));
+        showFeedback(feedback,
+                "Preview reservation added. It now appears in My Reservations.", "#27866B");
+    }
+
+    private void showFeedback(Label feedback, String message, String color) {
+        feedback.setText(message);
+        feedback.setTextFill(Color.web(color));
+        FadeTransition fade = new FadeTransition(Duration.millis(180), feedback);
+        fade.setFromValue(0);
+        fade.setToValue(1);
+        fade.play();
+    }
+
+    private List<ReservationResource> sampleResources() {
+        return List.of(
+                new ReservationResource("Lecture Room 204", "Classroom", "Main Building", 48),
+                new ReservationResource("Computer Lab 3", "Computer lab", "Science Building", 30),
+                new ReservationResource("Study Room 12", "Study room", "Library", 8),
+                new ReservationResource("Projector 08", "Equipment", "Media Center", 1)
+        );
+    }
+
+    private String inputStyle() {
+        return "-fx-background-color: white;"
+                + "-fx-background-radius: 10;"
+                + "-fx-border-color: #D7DEE7;"
+                + "-fx-border-radius: 10;"
+                + "-fx-font-size: 13px;";
     }
 
     private VBox createReservationsPage(Section section) {
@@ -395,7 +567,6 @@ public class StudentDashboard extends BorderPane {
         );
         sampleNotice.setWrapText(true);
 
-        List<ReservationPreview> reservations = sampleReservations();
         long upcomingCount = reservations.stream().filter(ReservationPreview::upcoming).count();
         long completedCount = reservations.stream()
                 .filter(reservation -> "CHECKED OUT".equals(reservation.status())).count();
@@ -540,6 +711,26 @@ public class StudentDashboard extends BorderPane {
         private boolean upcoming() {
             return !date.isBefore(LocalDate.now()) && "RESERVED".equals(status);
         }
+    }
+
+    private record ReservationResource(
+            String name, String category, String location, int capacity) {
+    }
+
+    private Button createActionButton(String title, Runnable action) {
+        Button button = new Button(title);
+        button.setPadding(new Insets(10, 18, 10, 18));
+        button.setStyle(
+                "-fx-background-color: " + NAVY + ";"
+                        + "-fx-background-radius: 12;"
+                        + "-fx-text-fill: white;"
+                        + "-fx-font-size: 13px;"
+                        + "-fx-font-weight: bold;"
+                        + "-fx-cursor: hand;"
+        );
+        addHoverAnimation(button, 1.04, 0, -2);
+        button.setOnAction(event -> action.run());
+        return button;
     }
 
     private Button createTextButton(String title, Runnable action) {
