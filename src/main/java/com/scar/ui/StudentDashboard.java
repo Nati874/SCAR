@@ -1,11 +1,8 @@
 package com.scar.ui;
 
-import com.scar.model.Equipment;
-import com.scar.model.FaultReportStatus;
 import com.scar.model.Laboratory;
 import com.scar.model.Person;
 import com.scar.model.ReservationStatus;
-import com.scar.model.Room;
 import com.scar.model.Student;
 import com.scar.model.TimeSlot;
 import com.scar.service.FacilityService;
@@ -18,7 +15,10 @@ import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
+import javafx.scene.control.ProgressBar;
+import javafx.util.converter.LocalTimeStringConverter;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -31,8 +31,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.BorderPane;
@@ -54,15 +52,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -82,7 +79,10 @@ public class StudentDashboard extends BorderPane {
     private final ScrollPane pageScroll = new ScrollPane(pageContent);
     private final Map<Section, Button> navigationButtons = new EnumMap<>(Section.class);
     private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
-    private final Label searchFeedback = new Label();
+    private final TextField search = new TextField();
+    private final ProgressBar progress = new ProgressBar();
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy");
     private final boolean backendConnected;
     private final UserSession userSession;
     private final FacilityService facilityService;
@@ -91,10 +91,11 @@ public class StudentDashboard extends BorderPane {
     private final Person authenticatedUser;
     private final Runnable onSignOut;
     private Label toolbarInitial;
-    private final List<ReservationPreview> reservations = new ArrayList<>();
+    private final List<Booking> reservations = new ArrayList<>();
     private final List<FaultReportPreview> faultReports = new ArrayList<>();
     private String previewDisplayName = "Nathnael";
     private String previewEmail = "";
+    private String bookingFilter = "All";
     private Section activeSection = Section.HOME;
     private ParallelTransition sectionTransition;
 
@@ -238,7 +239,6 @@ public class StudentDashboard extends BorderPane {
     }
 
     private Node createToolbar() {
-        TextField search = new TextField();
         search.setPromptText("Search rooms and equipment");
         search.setAccessibleText("Search rooms and equipment");
         search.setPrefWidth(242);
@@ -246,14 +246,7 @@ public class StudentDashboard extends BorderPane {
                 "-fx-background-color: transparent; -fx-border-color: transparent;"
                         + "-fx-prompt-text-fill: " + MUTED + "; -fx-font-size: 14px;"
         );
-        search.setOnAction(event -> {
-            String query = search.getText().trim();
-            searchFeedback.setText(query.isEmpty()
-                    ? ""
-                    : "Room and equipment search will be available when the catalog is connected.");
-            searchFeedback.setVisible(!query.isEmpty());
-            searchFeedback.setManaged(!query.isEmpty());
-        });
+        search.setOnAction(event -> showSection(Section.RESERVE));
 
         HBox searchBox = new HBox(6, createIcon(
                 "M11 3a8 8 0 1 0 0 16a8 8 0 0 0 0-16 M17 17l5 5",
@@ -284,12 +277,34 @@ public class StudentDashboard extends BorderPane {
         toolbar.setAlignment(Pos.CENTER_RIGHT);
         toolbar.setPadding(new Insets(18, 38, 12, 32));
 
-        searchFeedback.setStyle("-fx-text-fill: " + MUTED + "; -fx-font-size: 12px;");
-        searchFeedback.setVisible(false);
-        searchFeedback.setManaged(false);
-        VBox header = new VBox(0, toolbar, searchFeedback);
-        VBox.setMargin(searchFeedback, new Insets(0, 38, 0, 32));
-        return header;
+        progress.setVisible(false);
+        progress.setMaxWidth(Double.MAX_VALUE);
+        progress.setPrefHeight(3);
+        progress.setStyle("-fx-accent: " + CORAL + ";");
+        return new VBox(toolbar, progress);
+    }
+
+    private <T> void load(Label feedback, String error, Supplier<T> operation, Consumer<T> success) {
+        Task<T> task = new Task<>() {
+            @Override protected T call() {
+                return operation.get();
+            }
+        };
+        setDisable(true);
+        progress.setVisible(true);
+        task.setOnSucceeded(event -> {
+            setDisable(false);
+            progress.setVisible(false);
+            success.accept(task.getValue());
+        });
+        task.setOnFailed(event -> {
+            setDisable(false);
+            progress.setVisible(false);
+            showServiceError(feedback, error, task.getException());
+        });
+        Thread worker = new Thread(task, "student-dashboard");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void showSection(Section section) {
@@ -298,6 +313,9 @@ public class StudentDashboard extends BorderPane {
             return;
         }
 
+        if (section != Section.RESERVE) {
+            search.clear();
+        }
         activeSection = section;
         navigationButtons.forEach((item, button) ->
                 button.setStyle(navigationStyle(item == activeSection)));
@@ -396,12 +414,7 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createHomePage() {
-        Label dataFeedback = styledLabel("", 13, MUTED, false);
-        dataFeedback.setWrapText(true);
-        if (backendConnected) {
-            refreshReservations(dataFeedback);
-            refreshFaultReports(dataFeedback);
-        }
+        Label dataFeedback = feedbackLabel();
         Label greeting = styledLabel("Welcome, " + previewDisplayName, 25, Color.BLACK, true);
         Label subtitle = styledLabel(
                 "Book campus spaces and keep track of your reservations.", 14, NAVY, false);
@@ -411,9 +424,20 @@ public class StudentDashboard extends BorderPane {
         featureRow.setAlignment(Pos.CENTER);
         featureRow.setPrefHeight(300);
 
-        VBox upcomingReservation = createUpcomingReservationCard();
-        VBox status = createStatusCard();
-        HBox summaryRow = new HBox(18, upcomingReservation, status);
+        HBox summaryRow = new HBox(18);
+        Runnable render = () -> summaryRow.getChildren().setAll(createUpcomingReservationCard(), createStatusCard());
+        if (backendConnected) {
+            load(dataFeedback, "Could not load your dashboard", () ->
+                    new HomeData(fetchReservations(), fetchFaultReports()), data -> {
+                reservations.clear();
+                reservations.addAll(data.bookings());
+                faultReports.clear();
+                faultReports.addAll(data.reports());
+                render.run();
+            });
+        } else {
+            render.run();
+        }
         summaryRow.setAlignment(Pos.CENTER);
         VBox.setVgrow(summaryRow, Priority.ALWAYS);
 
@@ -469,28 +493,28 @@ public class StudentDashboard extends BorderPane {
         Label heading = styledLabel("Upcoming reservation", 17, Color.WHITE, true);
         VBox card;
         if (backendConnected) {
-            ReservationPreview next = reservations.stream()
-                    .filter(ReservationPreview::upcoming)
-                    .min(java.util.Comparator.comparing(ReservationPreview::date)
-                            .thenComparing(ReservationPreview::start))
+            Booking next = reservations.stream()
+                    .filter(Booking::upcoming)
+                    .min(java.util.Comparator.comparing(Booking::date)
+                            .thenComparing(Booking::start))
                     .orElse(null);
             if (next == null) {
                 card = new VBox(9, heading,
-                        styledLabel("No upcoming reservations", 15, NAVY, true));
+                        styledLabel("No upcoming reservations", 15, Color.WHITE, true));
             } else {
                 DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy");
                 DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a");
                 card = new VBox(9, heading,
-                        styledLabel(next.date().format(dateFormat), 20, NAVY, true),
+                        styledLabel(next.date().format(dateFormat), 20, Color.WHITE, true),
                         styledLabel(next.start().format(timeFormat) + " - "
-                                + next.end().format(timeFormat), 14, NAVY, false),
-                        styledLabel(next.location() + " · " + next.resource(), 13, NAVY, false));
+                                + next.end().format(timeFormat), 14, Color.WHITE, false),
+                        styledLabel(next.location() + " · " + next.resource(), 13, Color.WHITE, false));
             }
         } else {
             Label sampleBadge = styledLabel("SAMPLE", 10, "#E4F0FF", true);
-            Label date = styledLabel("Dec 2, 2026", 20, NAVY, true);
-            Label time = styledLabel("2:00 PM - 3:00 PM", 14, NAVY, false);
-            Label location = styledLabel("Lecture Room 204", 13, NAVY, false);
+            Label date = styledLabel("Dec 2, 2026", 20, Color.WHITE, true);
+            Label time = styledLabel("2:00 PM - 3:00 PM", 14, Color.WHITE, false);
+            Label location = styledLabel("Lecture Room 204", 13, Color.WHITE, false);
             card = new VBox(9, heading, sampleBadge, date, time, location);
         }
         card.setAlignment(Pos.CENTER);
@@ -508,7 +532,7 @@ public class StudentDashboard extends BorderPane {
 
     private VBox createStatusCard() {
         Label heading = styledLabel("Current status", 17, NAVY, true);
-        long upcoming = reservations.stream().filter(ReservationPreview::upcoming).count();
+        long upcoming = reservations.stream().filter(Booking::upcoming).count();
         long openReports = faultReports.stream()
                 .filter(report -> "OPEN".equals(report.status())).count();
         VBox statusLines = new VBox(13,
@@ -568,58 +592,202 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createReservePage(Section section) {
-        DatePicker datePicker = new DatePicker(LocalDate.now().plusDays(1));
-        datePicker.setAccessibleText("Reservation date");
-        datePicker.setStyle(inputStyle());
-        ComboBox<String> startTime = new ComboBox<>();
-        startTime.getItems().setAll("9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:00 PM");
-        startTime.getSelectionModel().select("10:00 AM");
-        startTime.setAccessibleText("Reservation start time");
-        startTime.setStyle(inputStyle());
-        ComboBox<String> endTime = new ComboBox<>();
-        endTime.getItems().setAll("10:00 AM", "11:00 AM", "12:00 PM", "2:00 PM", "3:00 PM", "4:00 PM");
-        endTime.getSelectionModel().select("11:00 AM");
-        endTime.setAccessibleText("Reservation end time");
-        endTime.setStyle(inputStyle());
-        ComboBox<String> categoryFilter = new ComboBox<>();
-        categoryFilter.getItems().setAll("All resources", "Rooms", "Equipment");
-        categoryFilter.getSelectionModel().selectFirst();
-        categoryFilter.setAccessibleText("Filter catalog by resource type");
-        categoryFilter.setStyle(inputStyle());
+        ScheduleFields schedule = new ScheduleFields(LocalDate.now().plusDays(1),
+                LocalTime.of(10, 0), LocalTime.of(11, 0));
+        ComboBox<String> type = new ComboBox<>();
+        type.getItems().addAll("All", "Rooms", "Equipment");
+        type.setPrefWidth(136);
+        type.getSelectionModel().selectFirst();
+        type.setStyle(inputStyle());
+        type.setAccessibleText("Resource type");
 
-        HBox bookingControls = new HBox(12,
-                labeledControl("Date", datePicker),
-                labeledControl("Start", startTime),
-                labeledControl("End", endTime),
-                labeledControl("Type", categoryFilter));
-        bookingControls.setAlignment(Pos.CENTER_LEFT);
-        for (Node control : bookingControls.getChildren()) {
-            HBox.setHgrow(control, Priority.ALWAYS);
-        }
+        Label feedback = feedbackLabel();
+        Label results = styledLabel("Available resources", 17, NAVY, true);
+        VBox list = new VBox(12);
+        List<ReservationResource> available = new ArrayList<>();
+        Runnable filter = () -> {
+            String query = search.getText().strip().toLowerCase(Locale.ROOT);
+            List<ReservationResource> matches = available.stream()
+                    .filter(item -> switch (type.getValue()) {
+                        case "Rooms" -> !item.equipment();
+                        case "Equipment" -> item.equipment();
+                        default -> true;
+                    })
+                    .filter(item -> (item.name() + " " + item.location() + " " + item.category())
+                            .toLowerCase(Locale.ROOT).contains(query))
+                    .toList();
+            results.setText("Available resources  ·  " + matches.size());
+            list.getChildren().clear();
+            if (matches.isEmpty()) {
+                list.getChildren().add(emptyState("No matches. Try another time, type or search term."));
+            }
+            for (ReservationResource item : matches) {
+                Label title = styledLabel(item.name(), 16, NAVY, true);
+                Label metadata = styledLabel(item.category() + "  ·  " + item.location()
+                        + (item.capacity() > 0 ? "  ·  Capacity " + item.capacity() : ""), 13, MUTED, false);
+                metadata.setWrapText(true);
+                VBox copy = new VBox(6, title, metadata);
+                HBox.setHgrow(copy, Priority.ALWAYS);
+                Button reserve = createActionButton("Reserve", () -> {
+                    TimeSlot slot = schedule.read(feedback);
+                    if (slot == null || !confirm("Confirm reservation", item.name(), slot, "Reserve")) return;
+                    bookingFilter = "All";
+                    if (backendConnected) {
+                        load(feedback, "Could not save reservation", () -> item.equipment()
+                                ? reservationService.reserveEquipment(authenticatedUser, item.id(), slot)
+                                : reservationService.reserveRoom(authenticatedUser, item.id(), slot),
+                                saved -> showSection(Section.RESERVATIONS));
+                    } else {
+                        reservations.add(0, new Booking(null, item.name(), item.category(),
+                                item.location(), slot.start().toLocalDate(), slot.start().toLocalTime(),
+                                slot.end().toLocalTime(), ReservationStatus.RESERVED));
+                        showSection(Section.RESERVATIONS);
+                    }
+                });
+                reserve.setAccessibleText("Reserve " + item.name());
+                HBox row = new HBox(14, resourceIcon(item.equipment()), copy, reserve);
+                row.setPadding(new Insets(16, 20, 16, 18));
+                row.setAlignment(Pos.CENTER_LEFT);
+                row.setStyle(CARD_STYLE);
+                list.getChildren().add(row);
+            }
+        };
+        Runnable refresh = () -> {
+            feedback.setText("");
+            available.clear();
+            list.getChildren().clear();
+            results.setText("");
+            TimeSlot slot = schedule.read(feedback);
+            if (slot == null) return;
+            if (backendConnected) {
+                load(feedback, "Could not load availability", () -> availableResources(slot), items -> {
+                    available.addAll(items);
+                    filter.run();
+                });
+            } else {
+                sampleResources().stream().filter(item -> reservations.stream().noneMatch(r ->
+                        r.resource().equals(item.name()) && r.status() != ReservationStatus.CANCELLED
+                                && r.status() != ReservationStatus.CHECKED_OUT
+                                && r.slot().start().isBefore(slot.end()) && r.slot().end().isAfter(slot.start())))
+                        .forEach(available::add);
+                filter.run();
+            }
+        };
+        schedule.onChange(refresh);
+        type.setOnAction(event -> filter.run());
+        // Removing the listener on navigation keeps previous catalogs out of memory.
+        javafx.beans.value.ChangeListener<String> listener = (obs, before, after) -> filter.run();
+        search.textProperty().addListener(listener);
+        list.sceneProperty().addListener((obs, oldScene, scene) -> {
+            if (scene == null) search.textProperty().removeListener(listener);
+        });
+        schedule.row.getChildren().add(labeledControl("Type", type));
+        VBox controls = card(styledLabel("Choose a time", 17, NAVY, true), schedule.row, feedback);
+        refresh.run();
+        return new VBox(16, sectionHeader(section), controls, results, list);
+    }
 
+    private List<ReservationResource> availableResources(TimeSlot slot) {
+        List<ReservationResource> items = new ArrayList<>();
+        reservationService.getAvailableRooms(authenticatedUser, slot).forEach(room ->
+                items.add(new ReservationResource(room.getRoomId(), room.getName(),
+                        room instanceof Laboratory ? "Computer lab" : "Classroom", room.getBlock(), 0, false)));
+        reservationService.getAvailableEquipment(authenticatedUser, slot).forEach(item ->
+                items.add(new ReservationResource(item.getEquipmentId(), item.getName(),
+                        item.getType(), "Equipment", 0, true)));
+        return items;
+    }
+
+    private StackPane resourceIcon(boolean equipment) {
+        String path = equipment ? "M2 3H22V16H2Z M12 16V21 M7 21H17"
+                : "M3 21V3H17V21 M12 12H14 M1 21H22 M17 6H21V21";
+        return new StackPane(new Circle(23, Color.web(equipment ? "#FFE6E1" : "#E0EDFF")),
+                createIcon(path, Color.web(NAVY), true));
+    }
+
+    private VBox card(Node... nodes) {
+        VBox card = new VBox(12, nodes);
+        card.setPadding(new Insets(18, 20, 18, 20));
+        card.setStyle(CARD_STYLE);
+        return card;
+    }
+
+    private Label emptyState(String message) {
+        Label label = styledLabel(message, 14, MUTED, false);
+        label.setWrapText(true);
+        label.setPadding(new Insets(20));
+        label.setMaxWidth(Double.MAX_VALUE);
+        label.setStyle(CARD_STYLE);
+        return label;
+    }
+
+    private Label feedbackLabel() {
         Label feedback = styledLabel("", 13, MUTED, false);
         feedback.setWrapText(true);
-        VBox scheduleCard = new VBox(12,
-                styledLabel("Choose a time", 17, NAVY, true),
-                bookingControls,
-                feedback);
-        scheduleCard.setPadding(new Insets(18));
-        scheduleCard.setStyle(CARD_STYLE);
-        addHoverAnimation(scheduleCard, 1.005, 0, -1);
+        feedback.managedProperty().bind(feedback.textProperty().isNotEmpty());
+        feedback.visibleProperty().bind(feedback.managedProperty());
+        return feedback;
+    }
 
-        VBox resourceList = new VBox(12);
-        Runnable refresh = () -> showReserveResources(
-                categoryFilter.getValue(), datePicker, startTime, endTime, feedback, resourceList);
-        categoryFilter.setOnAction(event -> refresh.run());
-        datePicker.setOnAction(event -> refresh.run());
-        startTime.setOnAction(event -> refresh.run());
-        endTime.setOnAction(event -> refresh.run());
-        refresh.run();
+    private final class ScheduleFields {
+        private final DatePicker date;
+        private final ComboBox<LocalTime> start;
+        private final ComboBox<LocalTime> end;
+        private final HBox row;
 
-        VBox page = new VBox(16, sectionHeader(section), scheduleCard, resourceList);
-        page.setAlignment(Pos.TOP_LEFT);
-        page.setFillWidth(true);
-        return page;
+        ScheduleFields(LocalDate day, LocalTime from, LocalTime until) {
+            date = new DatePicker(day);
+            date.setEditable(false);
+            date.setAccessibleText("Reservation date");
+            date.setStyle(inputStyle());
+            date.setPrefWidth(134);
+            start = timeField("Start time", from);
+            end = timeField("End time", until);
+            row = new HBox(10, labeledControl("Date", date), labeledControl("Start", start),
+                    labeledControl("End", end));
+        }
+
+        private ComboBox<LocalTime> timeField(String name, LocalTime value) {
+            ComboBox<LocalTime> field = new ComboBox<>();
+            field.setConverter(new LocalTimeStringConverter(CLOCK, CLOCK));
+            for (int i = 0; i < 48; i++) field.getItems().add(LocalTime.MIDNIGHT.plusMinutes(i * 30L));
+            field.setValue(value);
+            field.setAccessibleText(name);
+            field.setStyle(inputStyle());
+            field.setPrefWidth(112);
+            return field;
+        }
+
+        void onChange(Runnable refresh) {
+            date.setOnAction(event -> refresh.run());
+            start.setOnAction(event -> refresh.run());
+            end.setOnAction(event -> refresh.run());
+        }
+
+        TimeSlot read(Label feedback) {
+            if (date.getValue() == null || start.getValue() == null || end.getValue() == null) {
+                showFeedback(feedback, "Choose a date and both times.", "#A63E38");
+            } else if (!date.getValue().atTime(start.getValue()).isAfter(LocalDateTime.now())) {
+                showFeedback(feedback, "Choose a start time in the future.", "#A63E38");
+            } else if (!end.getValue().isAfter(start.getValue())) {
+                showFeedback(feedback, "End time must be after the start time.", "#A63E38");
+            } else {
+                return new TimeSlot(date.getValue().atTime(start.getValue()), date.getValue().atTime(end.getValue()));
+            }
+            return null;
+        }
+    }
+
+    private boolean confirm(String title, String resource, TimeSlot slot, String action) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(getScene().getWindow());
+        dialog.setTitle(title);
+        dialog.setHeaderText(resource);
+        dialog.setContentText(slot.start().format(DAY) + "  ·  " + slot.start().format(CLOCK)
+                + " – " + slot.end().format(CLOCK));
+        ButtonType accept = new ButtonType(action, ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(new ButtonType("Go back", ButtonBar.ButtonData.CANCEL_CLOSE), accept);
+        return dialog.showAndWait().orElse(ButtonType.CANCEL) == accept;
     }
 
     private VBox labeledControl(String title, Node control) {
@@ -627,149 +795,11 @@ public class StudentDashboard extends BorderPane {
         if (control instanceof javafx.scene.control.Control input) {
             input.setMaxWidth(Double.MAX_VALUE);
         }
+        label.setLabelFor(control);
         VBox field = new VBox(5, label, control);
+        field.setMinWidth(0);
         HBox.setHgrow(field, Priority.ALWAYS);
         return field;
-    }
-
-    private void showReserveResources(
-            String category,
-            DatePicker datePicker,
-            ComboBox<String> startTime,
-            ComboBox<String> endTime,
-            Label feedback,
-            VBox resourceList) {
-        resourceList.getChildren().clear();
-        List<ReservationResource> resources;
-        if (backendConnected) {
-            try {
-                if (datePicker.getValue() == null
-                        || startTime.getValue() == null || endTime.getValue() == null) {
-                    showFeedback(feedback, "Choose a date and both reservation times.", "#A63E38");
-                    return;
-                }
-                DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
-                LocalTime start = LocalTime.parse(startTime.getValue(), timeFormat);
-                LocalTime end = LocalTime.parse(endTime.getValue(), timeFormat);
-                if (!end.isAfter(start)) {
-                    showFeedback(feedback,
-                            "The end time must be later than the start time.", "#A63E38");
-                    return;
-                }
-                TimeSlot timeSlot = new TimeSlot(
-                        LocalDateTime.of(datePicker.getValue(), start),
-                        LocalDateTime.of(datePicker.getValue(), end));
-                resources = new ArrayList<>();
-                if (!"Equipment".equals(category)) {
-                    reservationService.getAvailableRooms(authenticatedUser, timeSlot).stream()
-                            .map(room -> new ReservationResource(
-                                    room.getRoomId(), room.getName(),
-                                    room instanceof Laboratory ? "Computer lab" : "Classroom",
-                                    room.getBlock(), 0, false))
-                            .forEach(resources::add);
-                }
-                if (!"Rooms".equals(category)) {
-                    reservationService.getAvailableEquipment(authenticatedUser, timeSlot).stream()
-                            .map(equipment -> new ReservationResource(
-                                    equipment.getEquipmentId(), equipment.getName(),
-                                    equipment.getType(), "Equipment",
-                                    0, true))
-                            .forEach(resources::add);
-                }
-            } catch (RuntimeException failure) {
-                showServiceError(feedback, "Could not load available resources", failure);
-                return;
-            }
-        } else {
-            resources = sampleResources().stream()
-                    .filter(resource -> "All resources".equals(category)
-                            || ("Rooms".equals(category) && !resource.equipment())
-                            || ("Equipment".equals(category) && resource.equipment()))
-                    .toList();
-        }
-
-        if (resources.isEmpty()) {
-            Label emptyState = styledLabel(
-                    backendConnected
-                            ? "No resources are available for this time."
-                            : "No resources match this category.",
-                    13, MUTED, false);
-            emptyState.setWrapText(true);
-            resourceList.getChildren().add(emptyState);
-            return;
-        }
-
-        for (ReservationResource resource : resources) {
-            Label title = styledLabel(resource.name(), 16, NAVY, true);
-            Label metadata = styledLabel(
-                    resource.category() + "  ·  " + resource.location()
-                            + (resource.capacity() > 0 ? "  ·  Capacity " + resource.capacity() : ""),
-                    12, MUTED, false);
-            Label availability = styledLabel("Available", 12, "#27866B", true);
-            VBox details = new VBox(6, title, metadata, availability);
-            HBox.setHgrow(details, Priority.ALWAYS);
-
-            Button reserve = createActionButton("Reserve", () -> reserveResource(
-                    resource, datePicker, startTime, endTime, feedback));
-            HBox row = new HBox(16, details, reserve);
-            row.setAlignment(Pos.CENTER_LEFT);
-            row.setPadding(new Insets(16));
-            row.setStyle(CARD_STYLE);
-            addHoverAnimation(row, 1.008, 0, -2);
-            resourceList.getChildren().add(row);
-        }
-    }
-
-    private void reserveResource(
-            ReservationResource resource,
-            DatePicker datePicker,
-            ComboBox<String> startTime,
-            ComboBox<String> endTime,
-            Label feedback) {
-        LocalDate date = datePicker.getValue();
-        if (date == null || !date.isAfter(LocalDate.now())) {
-            showFeedback(feedback, "Choose a future date for this reservation.", "#A63E38");
-            return;
-        }
-        if (startTime.getValue() == null || endTime.getValue() == null) {
-            showFeedback(feedback, "Choose both a start and end time.", "#A63E38");
-            return;
-        }
-
-        DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
-        LocalTime start = LocalTime.parse(startTime.getValue(), timeFormat);
-        LocalTime end = LocalTime.parse(endTime.getValue(), timeFormat);
-        if (!end.isAfter(start)) {
-            showFeedback(feedback, "The end time must be later than the start time.", "#A63E38");
-            return;
-        }
-
-        if (backendConnected) {
-            try {
-                TimeSlot timeSlot = new TimeSlot(
-                        LocalDateTime.of(date, start), LocalDateTime.of(date, end));
-                if (resource.equipment()) {
-                    reservationService.reserveEquipment(
-                            authenticatedUser, resource.id(), timeSlot);
-                } else {
-                    reservationService.reserveRoom(authenticatedUser, resource.id(), timeSlot);
-                }
-                refreshReservations(feedback);
-                showFeedback(feedback, "Reservation saved to your account.", "#27866B");
-            } catch (RuntimeException failure) {
-                showServiceError(feedback, "Could not save reservation", failure);
-            }
-            return;
-        }
-
-        String category = "Equipment".equals(resource.category())
-                ? "EQUIPMENT"
-                : resource.category().toUpperCase(Locale.ROOT);
-        reservations.add(new ReservationPreview(
-                resource.name(), category, resource.location(), date, start, end,
-                "RESERVED", "#2865B1", "#E8F0FB"));
-        showFeedback(feedback,
-                "Preview reservation added. It now appears in My Reservations.", "#27866B");
     }
 
     private void showFeedback(Label feedback, String message, String color) {
@@ -781,60 +811,25 @@ public class StudentDashboard extends BorderPane {
         fade.play();
     }
 
-    private void refreshReservations(Label feedback) {
-        try {
-            List<ReservationService.ReservationSummary> summaries =
-                    reservationService.getMyReservationSummaries(authenticatedUser);
-            reservations.clear();
-            summaries.stream().map(this::toReservationPreview).forEach(reservations::add);
-        } catch (RuntimeException failure) {
-            showServiceError(feedback, "Could not load reservations", failure);
-        }
+    private List<Booking> fetchReservations() {
+        return reservationService.getMyReservationSummaries(authenticatedUser).stream()
+                .map(summary -> new Booking(summary.reservationId(), summary.resourceName(),
+                        summary.resourceType(), summary.location(), summary.startTime().toLocalDate(),
+                        summary.startTime().toLocalTime(), summary.endTime().toLocalTime(), summary.status()))
+                .toList();
     }
 
-    private ReservationPreview toReservationPreview(
-            ReservationService.ReservationSummary summary) {
-        String status = summary.status().name().replace('_', ' ');
-        String statusColor = switch (summary.status()) {
-            case RESERVED -> "#2865B1";
-            case CHECKED_IN, CHECKED_OUT -> "#27866B";
-            case CANCELLED -> "#A45B61";
-        };
-        String statusBackground = switch (summary.status()) {
-            case RESERVED -> "#E8F0FB";
-            case CHECKED_IN, CHECKED_OUT -> "#E8F5F0";
-            case CANCELLED -> "#F8EDEE";
-        };
-        return new ReservationPreview(
-                summary.resourceName(),
-                summary.resourceType(),
-                summary.location(),
-                summary.startTime().toLocalDate(),
-                summary.startTime().toLocalTime(),
-                summary.endTime().toLocalTime(),
-                status,
-                statusColor,
-                statusBackground
-        );
+    private record HomeData(List<Booking> bookings, List<FaultReportPreview> reports) {}
+
+    private List<FaultReportPreview> fetchFaultReports() {
+        return faultReportService.getMyReportSummaries(authenticatedUser).stream()
+                .map(summary -> new FaultReportPreview(
+                        summary.resourceName() + " · " + summary.location(), summary.details(),
+                        summary.reportedAt().toLocalDate(), summary.status().name().replace('_', ' ')))
+                .toList();
     }
 
-    private void refreshFaultReports(Label feedback) {
-        try {
-            List<FaultReportService.FaultReportSummary> summaries =
-                    faultReportService.getMyReportSummaries(authenticatedUser);
-            faultReports.clear();
-            summaries.stream().map(summary -> new FaultReportPreview(
-                    summary.resourceName() + " · " + summary.location(),
-                    summary.details(),
-                    summary.reportedAt().toLocalDate(),
-                    summary.status().name().replace('_', ' ')
-            )).forEach(faultReports::add);
-        } catch (RuntimeException failure) {
-            showServiceError(feedback, "Could not load fault reports", failure);
-        }
-    }
-
-    private void showServiceError(Label feedback, String operation, RuntimeException failure) {
+    private void showServiceError(Label feedback, String operation, Throwable failure) {
         if (failure instanceof SecurityException
                 || failure instanceof IllegalArgumentException
                 || failure instanceof IllegalStateException) {
@@ -969,7 +964,8 @@ public class StudentDashboard extends BorderPane {
                     faultReportService.reportRoomFault(
                             authenticatedUser, selectedResource.id(), reportDetails);
                 }
-                refreshFaultReports(feedback);
+                faultReports.clear();
+                faultReports.addAll(fetchFaultReports());
                 details.clear();
                 updateFaultReportHistory(reportHistory);
                 showFeedback(feedback, "Fault report submitted.", "#27866B");
@@ -1088,43 +1084,60 @@ public class StudentDashboard extends BorderPane {
     }
 
     private VBox createReservationsPage(Section section) {
-        long upcomingCount = reservations.stream().filter(ReservationPreview::upcoming).count();
-        long completedCount = reservations.stream()
-                .filter(reservation -> "CHECKED OUT".equals(reservation.status())).count();
-        long cancelledCount = reservations.stream()
-                .filter(reservation -> "CANCELLED".equals(reservation.status())).count();
-        HBox summary = new HBox(14,
-                createReservationSummary("Upcoming", Long.toString(upcomingCount), "#2865B1"),
-                createReservationSummary("Completed", Long.toString(completedCount), "#27866B"),
-                createReservationSummary("Cancelled", Long.toString(cancelledCount), "#A45B61")
-        );
-        summary.setAlignment(Pos.CENTER);
-
-        ToggleGroup filters = new ToggleGroup();
-        HBox filterBar = new HBox(8);
-        filterBar.setAlignment(Pos.CENTER_LEFT);
-        VBox reservationList = new VBox(12);
-
-        for (String filter : List.of("All", "Upcoming", "Past")) {
-            ToggleButton button = new ToggleButton(filter);
-            button.setToggleGroup(filters);
-            button.setAccessibleText("Show " + filter.toLowerCase() + " reservations");
-            button.setPadding(new Insets(8, 16, 8, 16));
-            button.setStyle(reservationFilterStyle(false));
-            button.selectedProperty().addListener((observable, wasSelected, isSelected) ->
-                    button.setStyle(reservationFilterStyle(isSelected)));
-            filterBar.getChildren().add(button);
-            button.setOnAction(event -> showReservations(reservations, filter, reservationList));
-            if ("All".equals(filter)) {
-                button.setSelected(true);
-            }
+        Label feedback = feedbackLabel();
+        VBox body = new VBox(14);
+        VBox page = new VBox(16, sectionHeader(section), feedback, body);
+        if (backendConnected) {
+            load(feedback, "Could not load reservations", this::fetchReservations, items -> {
+                reservations.clear();
+                reservations.addAll(items);
+                renderBookings(body, feedback);
+            });
+        } else {
+            renderBookings(body, feedback);
         }
-        showReservations(reservations, "All", reservationList);
-
-        VBox page = new VBox(16, sectionHeader(section), summary, filterBar, reservationList);
-        page.setAlignment(Pos.TOP_LEFT);
-        page.setFillWidth(true);
         return page;
+    }
+
+    private void renderBookings(VBox body, Label feedback) {
+        long upcoming = reservations.stream().filter(Booking::upcoming).count();
+        long completed = reservations.stream().filter(r -> r.status() == ReservationStatus.CHECKED_OUT).count();
+        long cancelled = reservations.stream().filter(r -> r.status() == ReservationStatus.CANCELLED).count();
+        HBox summary = new HBox(14,
+                createReservationSummary("Upcoming", Long.toString(upcoming), "#2865B1"),
+                createReservationSummary("Completed", Long.toString(completed), "#27866B"),
+                createReservationSummary("Cancelled", Long.toString(cancelled), "#A45B61"));
+        HBox filters = new HBox(8);
+        VBox list = new VBox(12);
+        for (String filter : List.of("All", "Upcoming", "Checked in", "Past", "Cancelled")) {
+            Button button = new Button(filter);
+            button.setPadding(new Insets(8, 13, 8, 13));
+            button.setStyle(reservationFilterStyle(filter.equals(bookingFilter)));
+            button.setAccessibleText("Show " + filter.toLowerCase() + " reservations");
+            button.setOnAction(event -> {
+                bookingFilter = filter;
+                feedback.setText("");
+                renderBookings(body, feedback);
+            });
+            filters.getChildren().add(button);
+        }
+        for (Booking item : reservations) {
+            boolean visible = switch (bookingFilter) {
+                case "Upcoming" -> item.upcoming();
+                case "Checked in" -> item.status() == ReservationStatus.CHECKED_IN;
+                case "Past" -> item.status() == ReservationStatus.CHECKED_OUT
+                        || (item.status() == ReservationStatus.RESERVED && !item.upcoming());
+                case "Cancelled" -> item.status() == ReservationStatus.CANCELLED;
+                default -> true;
+            };
+            if (visible) list.getChildren().add(bookingCard(item, feedback, body));
+        }
+        if (list.getChildren().isEmpty()) {
+            list.getChildren().add(emptyState(reservations.isEmpty()
+                    ? "No bookings yet. Choose Reserve to find a room or equipment."
+                    : "No reservations match this filter."));
+        }
+        body.getChildren().setAll(summary, filters, list);
     }
 
     private VBox createReservationSummary(String title, String count, String accent) {
@@ -1147,90 +1160,153 @@ public class StudentDashboard extends BorderPane {
                 + "-fx-cursor: hand;";
     }
 
-    private void showReservations(
-            List<ReservationPreview> reservations, String filter, VBox reservationList) {
-        List<ReservationPreview> visibleReservations = reservations.stream()
-                .filter(reservation -> switch (filter) {
-                    case "Upcoming" -> reservation.upcoming();
-                    case "Past" -> !reservation.upcoming();
-                    default -> true;
-                })
-                .toList();
-
-        if (visibleReservations.isEmpty()) {
-            Label emptyState = styledLabel("No " + filter.toLowerCase() + " reservations.", 14, MUTED, false);
-            emptyState.setPadding(new Insets(24));
-            emptyState.setMaxWidth(Double.MAX_VALUE);
-            emptyState.setStyle(CARD_STYLE);
-            reservationList.getChildren().setAll(emptyState);
-            return;
+    private VBox bookingCard(Booking item, Label feedback, VBox body) {
+        Label day = styledLabel(item.date().format(DateTimeFormatter.ofPattern("dd")), 21, "#2865B1", true);
+        Label month = styledLabel(item.date().format(DateTimeFormatter.ofPattern("MMM")).toUpperCase(Locale.ROOT),
+                11, "#2865B1", true);
+        VBox calendar = new VBox(1, month, day);
+        calendar.setAlignment(Pos.CENTER);
+        calendar.setMinWidth(58);
+        calendar.setStyle("-fx-background-color: #E8F0FB; -fx-background-radius: 14;");
+        Label details = styledLabel(item.category() + "  ·  " + item.location(), 12, MUTED, false);
+        details.setWrapText(true);
+        VBox copy = new VBox(5, styledLabel(item.resource(), 16, NAVY, true), details,
+                styledLabel(item.date().format(DAY) + "  ·  " + item.start().format(CLOCK)
+                        + " – " + item.end().format(CLOCK), 13, NAVY, false));
+        HBox.setHgrow(copy, Priority.ALWAYS);
+        Label status = switch (item.status()) {
+            case CHECKED_IN -> badge("Checked in", "#176750", "#DCF5EA");
+            case CHECKED_OUT -> badge("Checked out", NAVY, BACKGROUND);
+            case CANCELLED -> badge("Cancelled", "#A63E38", "#FFE6E1");
+            case RESERVED -> item.upcoming() ? badge("Reserved", "#24599A", "#E8F0FB")
+                    : badge("Ended", NAVY, BACKGROUND);
+        };
+        HBox top = new HBox(15, calendar, copy, status);
+        top.setAlignment(Pos.CENTER_LEFT);
+        VBox card = card(top);
+        HBox actions = new HBox(10);
+        actions.setAlignment(Pos.CENTER_RIGHT);
+        if (item.upcoming()) {
+            actions.getChildren().addAll(
+                    secondaryButton("Cancel booking", () -> changeBooking(item, BookingAction.CANCEL, feedback, body)),
+                    secondaryButton("Reschedule", () -> changeBooking(item, BookingAction.MOVE, feedback, body)),
+                    createActionButton("Check in", () -> changeBooking(item, BookingAction.IN, feedback, body)));
+        } else if (item.status() == ReservationStatus.CHECKED_IN) {
+            actions.getChildren().add(createActionButton("Check out",
+                    () -> changeBooking(item, BookingAction.OUT, feedback, body)));
         }
-        reservationList.getChildren().setAll(
-                visibleReservations.stream().map(this::createReservationCard).toList());
-    }
-
-    private HBox createReservationCard(ReservationPreview reservation) {
-        Label resource = styledLabel(reservation.resource(), 15, NAVY, true);
-        Label category = styledLabel(reservation.category(), 11, MUTED, true);
-        Label location = styledLabel(reservation.location(), 12, MUTED, false);
-        VBox details = new VBox(5, category, resource, location);
-
-        DateTimeFormatter dateFormat = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy");
-        DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("h:mm a");
-        Label date = styledLabel(reservation.date().format(dateFormat), 13, NAVY, true);
-        Label time = styledLabel(
-                reservation.start().format(timeFormat) + " - " + reservation.end().format(timeFormat),
-                12, MUTED, false);
-        VBox schedule = new VBox(6, date, time);
-        schedule.setAlignment(Pos.CENTER_LEFT);
-
-        Label status = styledLabel(reservation.status(), 10, reservation.statusColor(), true);
-        status.setPadding(new Insets(6, 10, 6, 10));
-        status.setStyle("-fx-background-color: " + reservation.statusBackground()
-                + "; -fx-background-radius: 12;");
-        status.setAccessibleText("Reservation status: " + reservation.status());
-
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox card = new HBox(18, details, spacer, schedule, status);
-        card.setAlignment(Pos.CENTER_LEFT);
-        card.setPadding(new Insets(16, 18, 16, 18));
-        card.setStyle(CARD_STYLE);
+        if (!actions.getChildren().isEmpty()) card.getChildren().add(actions);
         return card;
     }
 
-    private List<ReservationPreview> sampleReservations() {
+    private Button secondaryButton(String title, Runnable action) {
+        Button button = createActionButton(title, action);
+        button.setStyle("-fx-background-color: #EDF2F8; -fx-text-fill: " + NAVY
+                + "; -fx-font-weight: bold; -fx-background-radius: 12; -fx-cursor: hand;");
+        return button;
+    }
+
+    private Label badge(String text, String color, String background) {
+        Label badge = styledLabel(text, 12, color, true);
+        badge.setPadding(new Insets(6, 12, 6, 12));
+        badge.setMinWidth(Region.USE_PREF_SIZE);
+        badge.setStyle("-fx-background-color: " + background + "; -fx-background-radius: 16;");
+        return badge;
+    }
+
+    private enum BookingAction {
+        CANCEL("Cancel booking", ReservationStatus.CANCELLED),
+        MOVE("Reschedule", ReservationStatus.RESERVED),
+        IN("Check in", ReservationStatus.CHECKED_IN),
+        OUT("Check out", ReservationStatus.CHECKED_OUT);
+
+        final String label;
+        final ReservationStatus next;
+
+        BookingAction(String label, ReservationStatus next) {
+            this.label = label;
+            this.next = next;
+        }
+    }
+
+    private void changeBooking(Booking item, BookingAction action, Label feedback, VBox body) {
+        TimeSlot slot = action == BookingAction.MOVE ? chooseSlot(item) : item.slot();
+        if (slot == null || (action != BookingAction.MOVE
+                && !confirm(action.label, item.resource(), slot, action.label))) return;
+        pageScroll.setVvalue(0);
+        Booking replacement = new Booking(item.id(), item.resource(), item.category(),
+                item.location(), slot.start().toLocalDate(), slot.start().toLocalTime(),
+                slot.end().toLocalTime(), action.next);
+        Runnable updated = () -> {
+            reservations.set(reservations.indexOf(item), replacement);
+            bookingFilter = "All";
+            renderBookings(body, feedback);
+            showFeedback(feedback, item.resource() + " reservation updated.", "#176750");
+        };
+        if (backendConnected) {
+            load(feedback, "Could not update reservation", () -> switch (action) {
+                case MOVE -> reservationService.reschedule(authenticatedUser, item.id(), slot);
+                case CANCEL -> reservationService.cancel(authenticatedUser, item.id());
+                case IN -> reservationService.checkIn(authenticatedUser, item.id());
+                case OUT -> reservationService.checkOut(authenticatedUser, item.id());
+            }, saved -> updated.run());
+        } else {
+            updated.run();
+        }
+    }
+
+    private TimeSlot chooseSlot(Booking item) {
+        ScheduleFields schedule = new ScheduleFields(item.date(), item.start(), item.end());
+        Dialog<TimeSlot> dialog = new Dialog<>();
+        dialog.initOwner(getScene().getWindow());
+        dialog.setTitle("Reschedule");
+        dialog.setHeaderText(item.resource());
+        Label error = feedbackLabel();
+        dialog.getDialogPane().setContent(new VBox(10, schedule.row, error));
+        ButtonType save = new ButtonType("Save changes", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, save);
+        dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+            if (schedule.read(error) == null) event.consume();
+        });
+        dialog.setResultConverter(button -> button == save ? schedule.read(error) : null);
+        return dialog.showAndWait().orElse(null);
+    }
+
+    private List<Booking> sampleReservations() {
         return List.of(
-                new ReservationPreview("Lecture Room 204", "CLASSROOM", "Main Building",
+                new Booking(null, "Lecture Room 204", "CLASSROOM", "Main Building",
                         LocalDate.now().plusDays(7), LocalTime.of(14, 0), LocalTime.of(15, 0),
-                        "RESERVED", "#2865B1", "#E8F0FB"),
-                new ReservationPreview("Computer Lab 3", "COMPUTER LAB", "Science Building",
+                        ReservationStatus.RESERVED),
+                new Booking(null, "Computer Lab 3", "COMPUTER LAB", "Science Building",
                         LocalDate.now().plusDays(10), LocalTime.of(9, 0), LocalTime.of(11, 0),
-                        "RESERVED", "#2865B1", "#E8F0FB"),
-                new ReservationPreview("Study Room 12", "STUDY ROOM", "Library",
+                        ReservationStatus.RESERVED),
+                new Booking(null, "Study Room 12", "STUDY ROOM", "Library",
                         LocalDate.now().minusDays(4), LocalTime.of(10, 0), LocalTime.of(11, 0),
-                        "CHECKED OUT", "#27866B", "#E8F5F0"),
-                new ReservationPreview("Projector 08", "EQUIPMENT", "Media Center",
+                        ReservationStatus.CHECKED_OUT),
+                new Booking(null, "Projector 08", "EQUIPMENT", "Media Center",
                         LocalDate.now().minusDays(12), LocalTime.of(13, 0), LocalTime.of(14, 0),
-                        "CHECKED OUT", "#27866B", "#E8F5F0"),
-                new ReservationPreview("Lecture Room 105", "CLASSROOM", "Main Building",
+                        ReservationStatus.CHECKED_OUT),
+                new Booking(null, "Lecture Room 105", "CLASSROOM", "Main Building",
                         LocalDate.now().minusDays(17), LocalTime.of(8, 0), LocalTime.of(9, 0),
-                        "CANCELLED", "#A45B61", "#F8EDEE")
+                        ReservationStatus.CANCELLED)
         );
     }
 
-    private record ReservationPreview(
+    private record Booking(
+            Long id,
             String resource,
             String category,
             String location,
             LocalDate date,
             LocalTime start,
             LocalTime end,
-            String status,
-            String statusColor,
-            String statusBackground) {
+            ReservationStatus status) {
+        private TimeSlot slot() {
+            return new TimeSlot(date.atTime(start), date.atTime(end));
+        }
+
         private boolean upcoming() {
-            return !date.isBefore(LocalDate.now()) && "RESERVED".equals(status);
+            return status == ReservationStatus.RESERVED && date.atTime(end).isAfter(LocalDateTime.now());
         }
     }
 
