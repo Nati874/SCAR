@@ -5,6 +5,7 @@ import javafx.animation.Interpolator;
 import javafx.animation.ParallelTransition;
 import javafx.animation.ScaleTransition;
 import javafx.animation.TranslateTransition;
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -268,24 +269,44 @@ public class StudentDashboard extends BorderPane {
             case RESERVATIONS -> createReservationsPage(section);
             case REPORT_FAULT -> createFaultReportPage(section);
             case PROFILE -> createProfilePage(section);
-            default -> createSectionPage(section);
+            case LOG_OUT -> createSignOutPage(section);
         };
     }
 
-    private VBox createSectionPage(Section section) {
+    private VBox createSignOutPage(Section section) {
         Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
         Label description = styledLabel(section.description, 14, NAVY, false);
-        Label integration = styledLabel(
-                "This section is a preview. Live information and actions are waiting for backend integration.",
-                14, MUTED, false
-        );
-        integration.setWrapText(true);
+        Label notice = styledLabel(
+                "Closing this preview exits the dashboard. Authenticated session clearing is not connected.",
+                13, MUTED, false);
+        notice.setWrapText(true);
+        StackPane icon = new StackPane(
+                new Circle(32, Color.web("#E8F0FB")),
+                createIcon(section.iconPath, Color.web(NAVY), section.strokedIcon));
+        icon.setAccessibleText("Sign-out preview");
+        addHoverAnimation(icon, 1.08, 0, -2);
 
-        VBox preview = new VBox(14, heading, description, integration);
-        preview.setPadding(new Insets(28));
-        preview.setMaxWidth(660);
-        preview.setStyle(CARD_STYLE);
-        return new VBox(preview);
+        Button close = createActionButton("Close dashboard", () -> {
+            setDisable(true);
+            FadeTransition fade = new FadeTransition(Duration.millis(260), this);
+            fade.setToValue(0);
+            fade.setInterpolator(Interpolator.EASE_BOTH);
+            fade.setOnFinished(event -> Platform.exit());
+            fade.play();
+        });
+        Button stay = createActionButton("Stay on dashboard", () -> showSection(Section.HOME));
+        HBox actions = new HBox(12, close, stay);
+        actions.setAlignment(Pos.CENTER_LEFT);
+
+        VBox confirmation = new VBox(14, icon, heading, description, notice, actions);
+        confirmation.setAlignment(Pos.CENTER_LEFT);
+        confirmation.setPadding(new Insets(24));
+        confirmation.setMaxWidth(620);
+        confirmation.setStyle(CARD_STYLE);
+        addHoverAnimation(confirmation, 1.004, 0, -1);
+        VBox page = new VBox(confirmation);
+        page.setAlignment(Pos.TOP_LEFT);
+        return page;
     }
 
     private VBox createHomePage() {
@@ -1054,7 +1075,7 @@ public class StudentDashboard extends BorderPane {
                 false,
                 "Student profile", "View the student profile used for campus reservations."),
         LOG_OUT("Log out", "M3 3H11 M3 3V19 M3 19H11 M11 7L17 11L11 15 M17 11H8", true,
-                "Log out", "Signing out will be connected when authentication is integrated.");
+                "Log out", "Close this dashboard preview; authenticated session clearing is not connected.");
 
         private final String label;
         private final String iconPath;
