@@ -33,7 +33,18 @@ public final class InstructorDashboardApp {
             Rectangle2D screenBounds = Screen.getPrimary().getVisualBounds();
             double width = Math.min(SCREEN_WIDTH, screenBounds.getWidth() * AVAILABLE_SCREEN_RATIO);
             double height = Math.min(SCREEN_HEIGHT, screenBounds.getHeight() * AVAILABLE_SCREEN_RATIO);
-            Scene scene = new Scene(new InstructorDashboard("Miraj Abdenur", null), width, height);
+            String displayName = getOptionValue("--name");
+            InstructorDashboard dashboard = new InstructorDashboard(
+                    displayName == null || displayName.isBlank() ? "Miraj Abdenur" : displayName,
+                    null);
+            String initialSection = getOptionValue("--section");
+            if (initialSection != null) {
+                dashboard.navigateTo(initialSection);
+            }
+            if (hasFlag("--collapsed")) {
+                dashboard.setSidebarExpanded(false, false);
+            }
+            Scene scene = new Scene(dashboard, width, height);
             primaryStage.setTitle("SCAR | Instructor Dashboard");
             primaryStage.setMinWidth(Math.min(980, width));
             primaryStage.setMinHeight(Math.min(680, height));
@@ -58,16 +69,30 @@ public final class InstructorDashboardApp {
         }
 
         private Path getScreenshotPath() {
+            String value = getOptionValue("--screenshot");
+            return value == null ? null : Path.of(value);
+        }
+
+        private String getOptionValue(String option) {
             String[] arguments = getParameters().getRaw().toArray(new String[0]);
             for (int index = 0; index < arguments.length; index++) {
-                if ("--screenshot".equals(arguments[index])) {
+                if (option.equals(arguments[index])) {
                     if (index + 1 >= arguments.length) {
-                        throw new IllegalArgumentException("--screenshot requires an output path");
+                        throw new IllegalArgumentException(option + " requires a value");
                     }
-                    return Path.of(arguments[index + 1]);
+                    return arguments[index + 1];
                 }
             }
             return null;
+        }
+
+        private boolean hasFlag(String flag) {
+            for (String argument : getParameters().getRaw()) {
+                if (flag.equals(argument)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void saveScreenshot(Scene scene, Path path) throws IOException {
