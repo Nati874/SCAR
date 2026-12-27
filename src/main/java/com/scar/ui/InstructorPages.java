@@ -367,8 +367,24 @@ final class InstructorPages {
         PasswordField next = password("New password");
         PasswordField confirm = password("Confirm new password");
         Button save = action("Change password", () -> {
-            if (current.getText().isEmpty() || !next.getText().equals(confirm.getText())) {
-                page.message("Enter your current password and make sure the new passwords match.");
+            if (current.getText().isEmpty()) {
+                page.message("Enter your current password.");
+                current.requestFocus();
+                return;
+            }
+            if (next.getLength() < 12 || next.getLength() > 1024) {
+                page.message("Use 12 to 1024 characters for the new password.");
+                next.requestFocus();
+                return;
+            }
+            if (!next.getText().equals(confirm.getText())) {
+                page.message("The new passwords do not match.");
+                confirm.requestFocus();
+                return;
+            }
+            if (current.getText().equals(next.getText())) {
+                page.message("Choose a password different from your current one.");
+                next.requestFocus();
                 return;
             }
             char[] oldValue = current.getText().toCharArray();
@@ -379,9 +395,10 @@ final class InstructorPages {
             page.run("Changing password...", () -> {
                 auth.changePassword(actor.getEmail(), oldValue, newValue);
                 return null;
-            }, ignored -> page.message("Password changed."));
+            }, ignored -> page.message("Password changed. Use your new password next time you sign in."));
         });
         save.setDisable(actor == null);
+        confirm.setOnAction(event -> save.fire());
         page.add(card(text("Change password", 21, true), text("Use 12 to 1024 characters.", 15, false),
                 current, next, confirm, save));
         return page;

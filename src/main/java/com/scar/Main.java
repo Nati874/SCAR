@@ -93,10 +93,14 @@ public final class Main {
 
         @Override
         public void init() {
-            applicationContext = new SpringApplicationBuilder(ScarApplication.class)
+            configure(new SpringApplicationBuilder(ScarApplication.class)
                     .web(WebApplicationType.NONE)
                     .headless(false)
-                    .run();
+                    .run());
+        }
+
+        void configure(ConfigurableApplicationContext context) {
+            applicationContext = context;
             authService = applicationContext.getBean(AuthService.class);
             userSession = applicationContext.getBean(UserSession.class);
             facilityService = applicationContext.getBean(FacilityService.class);
@@ -106,6 +110,23 @@ public final class Main {
 
         @Override
         public void start(Stage primaryStage) {
+            show(primaryStage);
+            Path screenshotPath = getScreenshotPath();
+            if (screenshotPath != null) {
+                Platform.runLater(() -> {
+                    try {
+                        saveScreenshot(primaryStage.getScene(), screenshotPath);
+                    } catch (IOException exception) {
+                        throw new IllegalStateException(
+                                "Could not save login screen screenshot", exception);
+                    } finally {
+                        Platform.exit();
+                    }
+                });
+            }
+        }
+
+        void show(Stage primaryStage) {
             this.primaryStage = primaryStage;
             loadFont("/fonts/GlacialIndifference-Regular.otf");
             uiBoldFont = loadFont("/fonts/GlacialIndifference-Bold.otf");
@@ -122,20 +143,6 @@ public final class Main {
             primaryStage.setMinHeight(500);
             showLoginScreen();
             primaryStage.show();
-
-            Path screenshotPath = getScreenshotPath();
-            if (screenshotPath != null) {
-                Platform.runLater(() -> {
-                    try {
-                        saveScreenshot(primaryStage.getScene(), screenshotPath);
-                    } catch (IOException exception) {
-                        throw new IllegalStateException(
-                                "Could not save login screen screenshot", exception);
-                    } finally {
-                        Platform.exit();
-                    }
-                });
-            }
         }
 
         @Override
@@ -272,6 +279,7 @@ public final class Main {
             feedback.setTextAlignment(TextAlignment.CENTER);
 
             Button loginButton = new Button("Sign In");
+            loginButton.setDefaultButton(true);
             loginButton.setPrefHeight(66);
             loginButton.setMaxWidth(Double.MAX_VALUE);
             loginButton.setFont(Font.font(uiBoldFont.getName(), 22));
