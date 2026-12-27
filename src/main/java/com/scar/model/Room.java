@@ -37,6 +37,27 @@ public class Room {
     @Column(name = "status", nullable = false, length = 30)
     protected ResourceStatus status = ResourceStatus.AVAILABLE;
 
+    @Column(name = "capacity")
+    private Integer capacity;
+
+    @Column(name = "features", length = 500)
+    private String features;
+
+    public Integer getCapacity() { return capacity; }
+
+    public String getFeatures() { return features; }
+
+    public void setDetails(Integer capacity, String features) {
+        if (capacity != null && capacity <= 0) {
+            throw new IllegalArgumentException("Capacity must be a positive whole number.");
+        }
+        if (features != null && features.length() > 500) {
+            throw new IllegalArgumentException("Use up to 500 characters for room features.");
+        }
+        this.capacity = capacity;
+        this.features = features;
+    }
+
     @OneToMany(mappedBy = "room")
     protected List<Equipment> equipmentList = new ArrayList<>();
 

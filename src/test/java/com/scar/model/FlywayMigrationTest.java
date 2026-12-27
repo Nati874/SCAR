@@ -25,7 +25,7 @@ class FlywayMigrationTest {
         String url = "jdbc:h2:mem:scar_flyway_fresh;DB_CLOSE_DELAY=-1";
         MigrateResult result = flyway(url).migrate();
 
-        assertEquals(7, result.migrationsExecuted);
+        assertEquals(8, result.migrationsExecuted);
         assertEquals(Set.of(
                 "people", "students", "instructors", "admins", "rooms",
                 "account_credentials", "equipment", "reservations", "fault_reports",
@@ -63,7 +63,7 @@ class FlywayMigrationTest {
                 .load()
                 .migrate();
 
-        assertEquals(6, result.migrationsExecuted);
+        assertEquals(7, result.migrationsExecuted);
         try (var connection = DriverManager.getConnection(url, "sa", "");
              var statement = connection.createStatement();
              var resultSet = statement.executeQuery("""
@@ -91,6 +91,10 @@ class FlywayMigrationTest {
             assertThrows(SQLException.class, () -> statement.executeUpdate("""
                     INSERT INTO people (user_id, person_type, first_name, last_name, email)
                     VALUES ('UNKNOWN-1', 'UNKNOWN', 'Invalid', 'Role', 'invalid-role@example.edu')
+                    """));
+            assertThrows(SQLException.class, () -> statement.executeUpdate("""
+                    INSERT INTO rooms (room_type, room_name, block, status, capacity)
+                    VALUES ('LECTURE_ROOM', 'Invalid capacity', 'Block X', 'AVAILABLE', 0)
                     """));
             assertThrows(SQLException.class, () -> statement.executeUpdate("""
                     INSERT INTO rooms (room_type, room_name, block, status)
