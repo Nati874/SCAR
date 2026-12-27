@@ -1,6 +1,13 @@
 package com.scar.ui;
 
 import com.scar.model.Instructor;
+import com.scar.model.FaultReportStatus;
+import com.scar.service.FaultReportService;
+import com.scar.service.FaultReportService.FaultReportSummary;
+import javafx.scene.control.TextArea;
+import javafx.scene.layout.FlowPane;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import com.scar.model.ResourceStatus;
 import com.scar.service.AuthService;
 import com.scar.service.AuthenticationException;
@@ -21,11 +28,14 @@ import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 
 final class InstructorPages {
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
+    private final FaultReportService faults;
     private final Instructor actor;
     private final InstructorCatalog catalog;
     private final AuthService auth;
 
-    InstructorPages(Instructor actor, InstructorCatalog catalog, AuthService auth) {
+    InstructorPages(Instructor actor, InstructorCatalog catalog, AuthService auth, FaultReportService faults) {
+        this.faults = faults;
         this.actor = actor;
         this.catalog = catalog;
         this.auth = auth;
@@ -76,6 +86,79 @@ final class InstructorPages {
         } else {
             page.run("Loading facilities...", () -> catalog.load(actor), loaded);
         }
+    }
+
+    VBox reportFault(Runnable history) {
+        Page page = new Page("Report Fault", "Select the affected room or device and describe what went wrong.");
+        ComboBox<Item> target = new ComboBox<>();
+        target.setAccessibleText("Affected facility");
+        target.setPromptText("Select a room or equipment");
+        target.setMaxWidth(Double.MAX_VALUE);
+        TextArea details = new TextArea();
+        details.setPromptText("What happened? Include any error messages or steps to reproduce it.");
+        details.setAccessibleText("Fault details");
+        details.setWrapText(true);
+        details.setPrefRowCount(5);
+        Button send = action("Submit report", () -> {
+            Item item = target.getValue();
+            String description = details.getText().strip();
+            if (item == null || description.isEmpty() || description.length() > 2000) {
+                page.message("Select a facility and enter between 1 and 2000 characters.");
+                return;
+            }
+            page.run("Submitting report...", () -> item.room()
+                    ? faults.reportRoomFault(actor, item.id(), description)
+                    : faults.reportEquipmentFault(actor, item.id(), description), saved -> {
+                target.setValue(null);
+                details.clear();
+                page.message("Report #" + saved.getReportId() + " submitted. Track it in Issue History.");
+            });
+        });
+        send.setDisable(true);
+        page.add(card(text("Room or equipment", 18, true), target, text("Fault details", 18, true),
+                details, new FlowPane(10, 8, send, action("Issue History", history))));
+        loadCatalog(page, items -> {
+            target.getItems().setAll(items);
+            if (items.isEmpty()) {
+                page.message("There are no facilities to report yet.");
+            }
+            send.setDisable(actor == null || items.isEmpty());
+        });
+        return page;
+    }
+
+    VBox history() {
+        Page page = new Page("Issue History", "Follow the maintenance status of your reports.");
+        ComboBox<String> status = choices("Report status", "All reports", "Open", "In progress", "Resolved");
+        VBox results = new VBox(12);
+        page.add(status, results);
+        Consumer<List<FaultReportSummary>> loaded = reports -> {
+            Runnable refresh = () -> {
+                results.getChildren().clear();
+                for (var report : reports) {
+                    if (status.getSelectionModel().getSelectedIndex() == 0
+                            || status.getValue().equalsIgnoreCase(display(report.status()))) {
+                        results.getChildren().add(card(text(report.resourceName() + "   /   "
+                                        + display(report.status()), 19, true),
+                                text("#" + report.reportId() + "   /   " + report.location()
+                                        + "   /   " + DATE.format(report.reportedAt()), 15, false),
+                                text(report.details(), 16, false)));
+                    }
+                }
+                if (results.getChildren().isEmpty()) {
+                    results.getChildren().add(text("No reports for this filter.", 16, false));
+                }
+            };
+            status.setOnAction(e -> refresh.run());
+            refresh.run();
+        };
+        if (actor == null) {
+            loaded.accept(List.of(new FaultReportSummary(1L, "Workstation 02", "Block A",
+                    "The monitor will not turn on.", LocalDateTime.now(), FaultReportStatus.OPEN)));
+        } else {
+            page.run("Loading reports...", () -> faults.getMyReportSummaries(actor), loaded);
+        }
+        return page;
     }
 
     VBox settings(String name) {

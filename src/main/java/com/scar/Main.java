@@ -362,7 +362,7 @@ public final class Main {
             if (person instanceof Instructor instructor) {
                 InstructorDashboard dashboard = new InstructorDashboard(
                         instructor, applicationContext.getBean(InstructorCatalog.class),
-                        authService,
+                        authService, faultReportService,
                         () -> {
                             userSession.signOut();
                             showLoginScreen();

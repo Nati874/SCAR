@@ -12,6 +12,7 @@ import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
 import com.scar.model.Instructor;
 import com.scar.service.AuthService;
+import com.scar.service.FaultReportService;
 import com.scar.service.InstructorCatalog;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -91,13 +92,13 @@ public final class InstructorDashboard extends BorderPane {
     private ParallelTransition sectionTransition;
 
     public InstructorDashboard(String instructorName, Runnable signOutAction) {
-        this(instructorName, signOutAction, new InstructorPages(null, null, null));
+        this(instructorName, signOutAction, new InstructorPages(null, null, null, null));
     }
 
     public InstructorDashboard(Instructor actor, InstructorCatalog catalog, AuthService auth,
-                               Runnable signOutAction) {
+                               FaultReportService faults, Runnable signOutAction) {
         this(actor.getFirstName() + " " + actor.getLastName(), signOutAction,
-                new InstructorPages(actor, catalog, auth));
+                new InstructorPages(actor, catalog, auth, faults));
     }
 
     private InstructorDashboard(String instructorName, Runnable signOutAction, InstructorPages pages) {
@@ -441,6 +442,8 @@ public final class InstructorDashboard extends BorderPane {
         Node page = switch (section) {
             case HOME -> createHomePage();
             case MY_ROOM -> pages.rooms(search.getText().strip());
+            case REPORT_FAULT -> pages.reportFault(() -> showSection(Section.ISSUE_HISTORY, true));
+            case ISSUE_HISTORY -> pages.history();
             case SETTINGS -> pages.settings(instructorName);
             default -> createSectionPlaceholder(section);
         };
