@@ -97,18 +97,21 @@ class FacilityServiceTest {
                 "Sample", null, "Instructor", null, "instructor@example.edu", "INS-3");
         Laboratory lab = new Laboratory("Computing Lab", "Block B");
         when(personRepository.findById("ADM-3")).thenReturn(Optional.of(admin));
-        when(personRepository.findById("INS-3")).thenReturn(Optional.of(instructor));
-        when(roomRepository.findById(12L)).thenReturn(Optional.of(lab));
+        when(personRepository.lockInstructor("INS-3")).thenReturn(Optional.of(instructor));
+        when(roomRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(lab));
         when(roomRepository.save(lab)).thenReturn(lab);
 
         assertEquals(lab, facilityService.assignInstructorToLab(admin, 12L, "INS-3"));
         assertEquals(instructor, lab.getAssignedInstructor());
+        assertThrows(IllegalStateException.class, () -> facilityService.assignInstructorToLab(admin, 12L, "INS-3"));
 
         assertEquals(lab, facilityService.unassignInstructorFromLab(admin, 12L));
         assertNull(lab.getAssignedInstructor());
+        when(roomRepository.countAssignedLabs("INS-3")).thenReturn(1L);
+        assertThrows(IllegalStateException.class, () -> facilityService.assignInstructorToLab(admin, 12L, "INS-3"));
 
         Room lectureRoom = new Room("Lecture Room", "Block A");
-        when(roomRepository.findById(13L)).thenReturn(Optional.of(lectureRoom));
+        when(roomRepository.findByIdForUpdate(13L)).thenReturn(Optional.of(lectureRoom));
         assertThrows(IllegalArgumentException.class,
                 () -> facilityService.assignInstructorToLab(admin, 13L, "INS-3"));
     }
@@ -121,7 +124,7 @@ class FacilityServiceTest {
         Laboratory lab = new Laboratory("Computing Lab", "Block B");
         when(personRepository.findById("ADM-4")).thenReturn(Optional.of(admin));
         when(personRepository.findById("STU-4")).thenReturn(Optional.of(student));
-        when(roomRepository.findById(14L)).thenReturn(Optional.of(lab));
+        when(roomRepository.findByIdForUpdate(14L)).thenReturn(Optional.of(lab));
 
         assertThrows(IllegalArgumentException.class,
                 () -> facilityService.assignInstructorToLab(admin, 14L, "STU-4"));

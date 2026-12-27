@@ -87,6 +87,31 @@ public class FacilityService {
                 .orElseThrow(() -> new IllegalArgumentException("Room does not exist"));
     }
 
+    @Transactional(readOnly = true)
+    public Assignments assignments(Person actor) {
+        requirePermission(actor, Action.ASSIGN_LAB_INSTRUCTOR);
+        var labs = roomRepository.findAll().stream()
+                .filter(Laboratory.class::isInstance).map(Laboratory.class::cast)
+                .map(lab -> new Lab(lab.getRoomId(), lab.getName(), lab.getBlock(),
+                        lab.getAssignedInstructor() == null ? null : teacher(lab.getAssignedInstructor())))
+                .toList();
+        var assigned = labs.stream().map(Lab::teacher).filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        var available = personRepository.findInstructors().stream().map(this::teacher)
+                .filter(t -> !assigned.contains(t)).toList();
+        return new Assignments(labs, available);
+    }
+
+    private Teacher teacher(Instructor instructor) {
+        return new Teacher(instructor.getUserID(), instructor.getFirstName() + " " + instructor.getLastName());
+    }
+
+    public record Assignments(List<Lab> labs, List<Teacher> available) {}
+    public record Lab(long id, String name, String block, Teacher teacher) {}
+    public record Teacher(String id, String name) {
+        @Override public String toString() { return name + " (" + id + ")"; }
+    }
+
     @Transactional
     public Laboratory assignInstructorToLab(Person actor, long labId, String instructorId) {
         requirePermission(actor, Action.ASSIGN_LAB_INSTRUCTOR);
@@ -95,10 +120,13 @@ public class FacilityService {
         }
 
         Laboratory laboratory = findLaboratory(labId);
-        Person persistedInstructor = personRepository.findById(instructorId.trim())
-                .orElseThrow(() -> new IllegalArgumentException("Instructor does not exist"));
-        if (!(persistedInstructor instanceof Instructor instructor)) {
-            throw new IllegalArgumentException("Only an instructor account can be assigned to a laboratory");
+        if (laboratory.getAssignedInstructor() != null) {
+            throw new IllegalStateException("This laboratory already has an instructor. Refresh the list.");
+        }
+        Instructor instructor = personRepository.lockInstructor(instructorId.trim())
+                .orElseThrow(() -> new IllegalArgumentException("Select an existing instructor account."));
+        if (roomRepository.countAssignedLabs(instructor.getUserID()) > 0) {
+            throw new IllegalStateException("This instructor already has a laboratory. Refresh the list.");
         }
 
         laboratory.assignInstructor(instructor);
@@ -107,8 +135,17 @@ public class FacilityService {
 
     @Transactional
     public Laboratory unassignInstructorFromLab(Person actor, long labId) {
+        return unassignInstructorFromLab(actor, labId, null);
+    }
+
+    @Transactional
+    public Laboratory unassignInstructorFromLab(Person actor, long labId, String expectedId) {
         requirePermission(actor, Action.ASSIGN_LAB_INSTRUCTOR);
         Laboratory laboratory = findLaboratory(labId);
+        if (expectedId != null && (laboratory.getAssignedInstructor() == null
+                || !expectedId.equals(laboratory.getAssignedInstructor().getUserID()))) {
+            throw new IllegalStateException("The assignment has changed. Refresh the list.");
+        }
         laboratory.clearInstructor();
         return (Laboratory) roomRepository.save(laboratory);
     }
@@ -166,7 +203,7 @@ public class FacilityService {
     }
 
     private Laboratory findLaboratory(long labId) {
-        Room room = roomRepository.findById(labId)
+        Room room = roomRepository.findByIdForUpdate(labId)
                 .orElseThrow(() -> new IllegalArgumentException("Laboratory does not exist"));
         if (!(room instanceof Laboratory laboratory)) {
             throw new IllegalArgumentException("Instructors can only be assigned to laboratories");

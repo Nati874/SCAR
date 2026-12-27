@@ -12,6 +12,9 @@ import java.util.List;
 import java.util.Optional;
 
 public interface RoomRepository extends JpaRepository<Room, Long> {
+    @Query("select count(l) from Laboratory l where l.assignedInstructor.userID = :id")
+    long countAssignedLabs(@Param("id") String id);
+
     List<Room> findAllByStatus(ResourceStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
