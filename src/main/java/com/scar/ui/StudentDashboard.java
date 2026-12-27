@@ -13,6 +13,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -59,6 +60,7 @@ public class StudentDashboard extends BorderPane {
     private final Map<Node, ParallelTransition> hoverTransitions = new IdentityHashMap<>();
     private final Label searchFeedback = new Label();
     private final List<ReservationPreview> reservations = new ArrayList<>();
+    private final List<FaultReportPreview> faultReports = new ArrayList<>();
     private Section activeSection = Section.HOME;
     private ParallelTransition sectionTransition;
 
@@ -261,6 +263,7 @@ public class StudentDashboard extends BorderPane {
             case HOME -> createHomePage();
             case RESERVE -> createReservePage(section);
             case RESERVATIONS -> createReservationsPage(section);
+            case REPORT_FAULT -> createFaultReportPage(section);
             default -> createSectionPage(section);
         };
     }
@@ -558,6 +561,124 @@ public class StudentDashboard extends BorderPane {
                 + "-fx-font-size: 13px;";
     }
 
+    private VBox createFaultReportPage(Section section) {
+        Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
+        Label description = styledLabel(section.description, 14, NAVY, false);
+        Label sampleNotice = styledLabel(
+                "PREVIEW REPORTING - Submissions are not sent to facilities staff.",
+                12, MUTED, true
+        );
+        sampleNotice.setWrapText(true);
+
+        ComboBox<String> resourceType = new ComboBox<>();
+        resourceType.getItems().setAll("Room", "Equipment");
+        resourceType.getSelectionModel().selectFirst();
+        resourceType.setAccessibleText("Fault location type");
+        resourceType.setStyle(inputStyle());
+        ComboBox<String> resource = new ComboBox<>();
+        resource.setAccessibleText("Room or equipment with the fault");
+        resource.setStyle(inputStyle());
+        Runnable updateResources = () -> {
+            if ("Equipment".equals(resourceType.getValue())) {
+                resource.getItems().setAll("Projector 08");
+            } else {
+                resource.getItems().setAll(
+                        "Lecture Room 204", "Computer Lab 3", "Study Room 12");
+            }
+            resource.getSelectionModel().selectFirst();
+        };
+        resourceType.setOnAction(event -> updateResources.run());
+        updateResources.run();
+
+        TextArea details = new TextArea();
+        details.setPromptText("Describe the issue and where it is happening.");
+        details.setAccessibleText("Fault description");
+        details.setWrapText(true);
+        details.setPrefRowCount(5);
+        details.setStyle(inputStyle());
+
+        Label feedback = styledLabel("", 13, MUTED, false);
+        feedback.setWrapText(true);
+        VBox reportHistory = new VBox(10);
+        updateFaultReportHistory(reportHistory);
+        VBox form = new VBox(12,
+                new HBox(12,
+                        labeledControl("Location type", resourceType),
+                        labeledControl("Room or equipment", resource)),
+                labeledControl("Issue details", details),
+                createActionButton("Submit report", () ->
+                        submitFaultReport(resourceType, resource, details, feedback, reportHistory)),
+                feedback);
+        form.setPadding(new Insets(18));
+        form.setStyle(CARD_STYLE);
+        addHoverAnimation(form, 1.004, 0, -1);
+
+        VBox page = new VBox(16,
+                heading, description, sampleNotice,
+                styledLabel("Report details", 17, NAVY, true),
+                form,
+                styledLabel("Reports in this session", 17, NAVY, true),
+                reportHistory);
+        page.setAlignment(Pos.TOP_LEFT);
+        page.setFillWidth(true);
+        return page;
+    }
+
+    private void submitFaultReport(
+            ComboBox<String> resourceType,
+            ComboBox<String> resource,
+            TextArea details,
+            Label feedback,
+            VBox reportHistory) {
+        String reportDetails = details.getText().trim();
+        if (resource.getValue() == null) {
+            showFeedback(feedback, "Choose the room or equipment with the issue.", "#A63E38");
+            return;
+        }
+        if (reportDetails.length() < 10 || reportDetails.length() > 1000) {
+            showFeedback(feedback,
+                    "Describe the issue in 10 to 1000 characters.", "#A63E38");
+            return;
+        }
+
+        faultReports.add(new FaultReportPreview(
+                resourceType.getValue() + ": " + resource.getValue(),
+                reportDetails, LocalDate.now(), "SUBMITTED"));
+        details.clear();
+        updateFaultReportHistory(reportHistory);
+        showFeedback(feedback,
+                "Preview report added. It has not been sent to facilities staff.", "#27866B");
+    }
+
+    private void updateFaultReportHistory(VBox reportHistory) {
+        reportHistory.setId("fault-report-history");
+        reportHistory.getChildren().clear();
+        if (faultReports.isEmpty()) {
+            Label emptyState = styledLabel(
+                    "No fault reports have been added in this session.", 13, MUTED, false);
+            emptyState.setPadding(new Insets(18));
+            emptyState.setStyle(CARD_STYLE);
+            reportHistory.getChildren().add(emptyState);
+            return;
+        }
+
+        for (int index = faultReports.size() - 1; index >= 0; index--) {
+            FaultReportPreview report = faultReports.get(index);
+            Label location = styledLabel(report.resource(), 14, NAVY, true);
+            Label description = styledLabel(report.details(), 13, MUTED, false);
+            description.setWrapText(true);
+            Label status = styledLabel(
+                    report.reportedOn().format(DateTimeFormatter.ofPattern("MMM d, yyyy"))
+                            + "  -  " + report.status(),
+                    11, "#27866B", true);
+            VBox card = new VBox(8, location, description, status);
+            card.setPadding(new Insets(16));
+            card.setStyle(CARD_STYLE);
+            addHoverAnimation(card, 1.006, 0, -1);
+            reportHistory.getChildren().add(card);
+        }
+    }
+
     private VBox createReservationsPage(Section section) {
         Label heading = styledLabel(section.pageTitle, 25, Color.BLACK, true);
         Label description = styledLabel(section.description, 14, NAVY, false);
@@ -715,6 +836,10 @@ public class StudentDashboard extends BorderPane {
 
     private record ReservationResource(
             String name, String category, String location, int capacity) {
+    }
+
+    private record FaultReportPreview(
+            String resource, String details, LocalDate reportedOn, String status) {
     }
 
     private Button createActionButton(String title, Runnable action) {
