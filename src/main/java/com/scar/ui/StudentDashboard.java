@@ -99,6 +99,7 @@ public class StudentDashboard extends BorderPane {
     private final List<ReportItem> faultReports = new ArrayList<>();
 
     private String bookingFilter = "All";
+    private Long newBookingId;
     private Section activeSection = Section.HOME;
     private ParallelTransition sectionTransition;
 
@@ -624,7 +625,10 @@ public class StudentDashboard extends BorderPane {
                         load(feedback, "Could not save reservation", () -> item.equipment()
                                 ? reservationService.reserveEquipment(authenticatedUser, item.id(), slot)
                                 : reservationService.reserveRoom(authenticatedUser, item.id(), slot),
-                                saved -> showSection(Section.RESERVATIONS));
+                                saved -> {
+                                    newBookingId = saved.getReservationId();
+                                    showSection(Section.RESERVATIONS);
+                                });
                     } else {
                         reservations.add(0, new Booking(null, item.name(), item.category(),
                                 item.location(), slot.start().toLocalDate(), slot.start().toLocalTime(),
@@ -679,10 +683,11 @@ public class StudentDashboard extends BorderPane {
         List<ReservationResource> items = new ArrayList<>();
         reservationService.getAvailableRooms(authenticatedUser, slot).forEach(room ->
                 items.add(new ReservationResource(room.getRoomId(), room.getName(),
-                        room instanceof Laboratory ? "Computer lab" : "Classroom", room.getBlock(), 0, false)));
+                        room instanceof Laboratory ? "Computer lab" : "Classroom", room.getBlock(),
+                        room.getCapacity() == null ? 0 : room.getCapacity(), false)));
         reservationService.getAvailableEquipment(authenticatedUser, slot).forEach(item ->
                 items.add(new ReservationResource(item.getEquipmentId(), item.getName(),
-                        item.getType(), "Equipment", 0, true)));
+                        item.getType(), "Equipment #" + item.getEquipmentId(), 0, true)));
         return items;
     }
 
@@ -811,7 +816,7 @@ public class StudentDashboard extends BorderPane {
 
     private List<ReportItem> fetchFaultReports() {
         return faultReportService.getMyReportSummaries(authenticatedUser).stream()
-                .map(summary -> new ReportItem(
+                .map(summary -> new ReportItem("Report #" + summary.reportId() + "   /   " +
                         summary.resourceName() + " · " + summary.location(), summary.details(),
                         summary.reportedAt().toLocalDate(), summary.status().name().replace('_', ' ')))
                 .toList();
@@ -933,7 +938,10 @@ public class StudentDashboard extends BorderPane {
             selectType.run();
             reload.run();
         }
-        return new VBox(16, sectionHeader(section), form, styledLabel("My reports", 17, NAVY, true), history);
+        HBox heading = new HBox(12, styledLabel("My reports", 17, NAVY, true));
+        heading.setAlignment(Pos.CENTER_LEFT);
+        if (backendConnected) heading.getChildren().add(secondaryButton("Refresh reports", reload));
+        return new VBox(16, sectionHeader(section), form, heading, history);
     }
 
     private List<ReportResource> reportResources() {
@@ -1073,17 +1081,35 @@ public class StudentDashboard extends BorderPane {
     private VBox createReservationsPage(Section section) {
         Label feedback = feedbackLabel();
         VBox body = new VBox(14);
-        VBox page = new VBox(16, sectionHeader(section), feedback, body);
+        HBox toolbar = new HBox(12, feedback);
+        toolbar.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(feedback, Priority.ALWAYS);
+        VBox page = new VBox(16, sectionHeader(section), toolbar, body);
         if (backendConnected) {
-            load(feedback, "Could not load reservations", this::fetchReservations, items -> {
-                reservations.clear();
-                reservations.addAll(items);
-                renderBookings(body, feedback);
-            });
+            toolbar.getChildren().add(secondaryButton("Refresh bookings",
+                    () -> reloadBookings(body, feedback, null, null)));
+            Long created = newBookingId;
+            newBookingId = null;
+            reloadBookings(body, feedback, created, created == null ? null : "Reservation #" + created + " saved.");
         } else {
             renderBookings(body, feedback);
         }
         return page;
+    }
+
+    private void reloadBookings(VBox body, Label feedback, Long highlight, String message) {
+        String error = message == null ? "Could not load reservations" : message + " Could not refresh bookings";
+        load(feedback, error, this::fetchReservations, items -> {
+            reservations.clear();
+            reservations.addAll(items);
+            if (highlight != null) {
+                // A later booking can otherwise hide the just-saved card below the fold.
+                reservations.sort(java.util.Comparator.comparing(item -> !highlight.equals(item.id())));
+                bookingFilter = "All";
+            }
+            renderBookings(body, feedback);
+            if (message != null) showFeedback(feedback, message, "#176750");
+        });
     }
 
     private void renderBookings(VBox body, Label feedback) {
@@ -1155,7 +1181,8 @@ public class StudentDashboard extends BorderPane {
         calendar.setAlignment(Pos.CENTER);
         calendar.setMinWidth(58);
         calendar.setStyle("-fx-background-color: #E8F0FB; -fx-background-radius: 14;");
-        Label details = styledLabel(item.category() + "  ·  " + item.location(), 12, MUTED, false);
+        String number = item.id() == null ? "" : "Booking #" + item.id() + "  ·  ";
+        Label details = styledLabel(number + item.category() + "  ·  " + item.location(), 12, MUTED, false);
         details.setWrapText(true);
         VBox copy = new VBox(5, styledLabel(item.resource(), 16, NAVY, true), details,
                 styledLabel(item.date().format(DAY) + "  ·  " + item.start().format(CLOCK)
@@ -1221,24 +1248,21 @@ public class StudentDashboard extends BorderPane {
         if (slot == null || (action != BookingAction.MOVE
                 && !confirm(action.label, item.resource(), slot, action.label))) return;
         pageScroll.setVvalue(0);
-        Booking replacement = new Booking(item.id(), item.resource(), item.category(),
-                item.location(), slot.start().toLocalDate(), slot.start().toLocalTime(),
-                slot.end().toLocalTime(), action.next);
-        Runnable updated = () -> {
-            reservations.set(reservations.indexOf(item), replacement);
-            bookingFilter = "All";
-            renderBookings(body, feedback);
-            showFeedback(feedback, item.resource() + " reservation updated.", "#176750");
-        };
+        String message = item.resource() + " reservation updated.";
         if (backendConnected) {
             load(feedback, "Could not update reservation", () -> switch (action) {
                 case MOVE -> reservationService.reschedule(authenticatedUser, item.id(), slot);
                 case CANCEL -> reservationService.cancel(authenticatedUser, item.id());
                 case IN -> reservationService.checkIn(authenticatedUser, item.id());
                 case OUT -> reservationService.checkOut(authenticatedUser, item.id());
-            }, saved -> updated.run());
+            }, saved -> reloadBookings(body, feedback, saved.getReservationId(), message));
         } else {
-            updated.run();
+            reservations.set(reservations.indexOf(item), new Booking(item.id(), item.resource(), item.category(),
+                    item.location(), slot.start().toLocalDate(), slot.start().toLocalTime(),
+                    slot.end().toLocalTime(), action.next));
+            bookingFilter = "All";
+            renderBookings(body, feedback);
+            showFeedback(feedback, message, "#176750");
         }
     }
 

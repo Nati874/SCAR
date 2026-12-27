@@ -1,6 +1,10 @@
 package com.scar.ui;
 
+import com.scar.model.Admin;
+import com.scar.model.Computer;
+import com.scar.model.Laboratory;
 import com.scar.model.LectureRoom;
+import com.scar.repository.PersonRepository;
 import com.scar.model.ReservationStatus;
 import com.scar.model.Student;
 import com.scar.repository.RoomRepository;
@@ -47,6 +51,7 @@ class StudentDashboardIT {
     @Autowired private ReservationService bookings;
     @Autowired private UserSession session;
     @Autowired private RoomRepository rooms;
+    @Autowired private PersonRepository people;
     private StudentDashboard dashboard;
     private Stage stage;
 
@@ -56,6 +61,7 @@ class StudentDashboardIT {
         Student student = new Student("Test", null, "Student", null, "ui@example.edu", "UI-1", 1, "IT");
         auth.registerUser(student, password);
         session.signIn(auth.login(student.getEmail(), password));
+        Admin admin = people.save(new Admin("Test", null, "Admin", null, "admin@example.edu", "UI-A"));
         rooms.save(new LectureRoom("Studio 204", "North"));
         AtomicBoolean returned = new AtomicBoolean();
         Platform.startup(() -> Platform.setImplicitExit(false));
@@ -79,6 +85,12 @@ class StudentDashboardIT {
             });
             waitForLabel("Studio 204");
             confirm("Reserve", "Reserve");
+            waitForLabel("Reserved");
+            long id = bookings.getMyReservationSummaries(student).get(0).reservationId();
+            waitForLabel("Reservation #" + id + " saved.");
+            click("Home");
+            waitForLabel("1 upcoming");
+            click("My Reservations");
             waitForLabel("Reserved");
             confirm("Reschedule", "Save changes");
             waitForLabel("Studio 204 reservation updated.");
@@ -111,6 +123,28 @@ class StudentDashboardIT {
             click("Submit report");
             waitForLabel("Broken light in the studio");
             assertEquals(1, faults.getMyReportSummaries(student).size());
+            var report = faults.getAdminReports(admin).get(0).summary();
+            assertEquals("Broken light in the studio", report.details());
+            faults.startWork(admin, report.reportId());
+            click("Refresh reports");
+            waitForLabel("In progress");
+            faults.resolve(admin, report.reportId());
+            click("Refresh reports");
+            waitForLabel("Resolved");
+
+            var lab = rooms.save(new Laboratory("Networks lab", "North"));
+            facilities.addComputer(admin, lab.getRoomId(), new Computer("Desktop 12", "Test", true, null));
+            click("Reserve");
+            waitForLabel("Desktop 12");
+            fx(() -> {
+                ((TextField) dashboard.lookup(".text-field")).setText("Desktop 12");
+                return null;
+            });
+            waitUntil(() -> !hasLabel("Studio 204"));
+            confirm("Reserve", "Reserve");
+            waitForLabel("Reserved");
+            waitForLabel("Desktop 12");
+            assertEquals(3, bookings.getMyReservationSummaries(student).size());
             click("Profile");
             waitForLabel("Account security");
             fx(() -> {
@@ -142,6 +176,25 @@ class StudentDashboardIT {
             click("Sign out");
             waitUntil(returned::get);
             assertFalse(session.isSignedIn());
+
+            // Start a fresh dashboard. None of the first dashboard's cached lists are reused.
+            session.signIn(auth.login("new-ui@example.edu", newPassword));
+            fx(() -> {
+                dashboard = new StudentDashboard(session, facilities, bookings, faults, auth, session::signOut);
+                stage.setScene(new Scene(dashboard, 900, 680));
+                return null;
+            });
+            waitForLabel("1 upcoming");
+            waitForLabel("0 open");
+            click("My Reservations");
+            waitForLabel("Desktop 12");
+            waitForLabel("Checked out");
+            waitForLabel("Reserved");
+            click("Cancelled");
+            waitForLabel("Studio 204");
+            click("Report Fault");
+            waitForLabel("Broken light in the studio");
+            waitForLabel("Resolved");
         } finally {
             fx(() -> {
                 if (stage != null) stage.close();
