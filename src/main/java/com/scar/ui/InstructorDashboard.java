@@ -27,6 +27,8 @@ import javafx.scene.text.FontWeight;
 import javafx.util.Duration;
 
 import java.io.InputStream;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -130,6 +132,7 @@ public final class InstructorDashboard extends BorderPane {
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
         Button signOut = createNavigationButton(Section.SIGN_OUT);
+        navigationButtons.put(Section.SIGN_OUT, signOut);
         signOut.setOnAction(event -> signOutAction.run());
 
         sidebar.getChildren().setAll(brand, toggleRow, navigation, spacer, signOut);
@@ -260,7 +263,10 @@ public final class InstructorDashboard extends BorderPane {
         Label subtitle = label(
                 "Here’s what’s happening with your teaching today.",
                 14, Color.web(MUTED), false);
-        VBox intro = new VBox(5, welcome, subtitle);
+        Label previewNotice = label(
+                "PREVIEW DATA · Counts and schedule are illustrative, not live.",
+                10, Color.web(MUTED), true);
+        VBox intro = new VBox(5, welcome, subtitle, previewNotice);
 
         HBox hero = createHeroCard();
         HBox stats = new HBox(14,
@@ -320,7 +326,10 @@ public final class InstructorDashboard extends BorderPane {
 
     private VBox createScheduleCard() {
         Label title = label("Today’s schedule", 17, Color.web(NAVY), true);
-        Label date = label("MONDAY  ·  3 CLASSES", 10, Color.web(MUTED), true);
+        String today = LocalDate.now()
+                .format(DateTimeFormatter.ofPattern("EEEE", Locale.ROOT))
+                .toUpperCase(Locale.ROOT);
+        Label date = label(today + "  ·  SAMPLE SCHEDULE", 10, Color.web(MUTED), true);
         VBox header = new VBox(4, title, date);
 
         VBox entries = new VBox(0,

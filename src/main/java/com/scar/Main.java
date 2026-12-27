@@ -8,6 +8,7 @@ import com.scar.model.Student;
 import com.scar.service.AuthenticationException;
 import com.scar.service.AuthService;
 import com.scar.service.UserSession;
+import com.scar.ui.InstructorDashboard;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.concurrent.Task;
@@ -163,6 +164,10 @@ public final class Main {
 
         private void showLoginScreen() {
             primaryStage.setTitle("SCAR | Sign In");
+            primaryStage.setMinWidth(800);
+            primaryStage.setMinHeight(500);
+            primaryStage.setWidth(SCREEN_WIDTH);
+            primaryStage.setHeight(SCREEN_HEIGHT);
             primaryStage.setScene(new Scene(
                     createLoginPage(loginIllustration, loginSidebarBackground),
                     SCREEN_WIDTH,
@@ -343,6 +348,22 @@ public final class Main {
         }
 
         private void showAuthenticatedHome(Person person) {
+            if (person instanceof Instructor) {
+                InstructorDashboard dashboard = new InstructorDashboard(
+                        person.getFirstName() + " " + person.getLastName(),
+                        () -> {
+                            userSession.signOut();
+                            showLoginScreen();
+                        });
+                primaryStage.setTitle("SCAR | Instructor Dashboard");
+                primaryStage.setMinWidth(980);
+                primaryStage.setMinHeight(680);
+                primaryStage.setScene(new Scene(dashboard, 1220, 840));
+                primaryStage.setWidth(1220);
+                primaryStage.setHeight(840);
+                return;
+            }
+
             Set<Action> permissions = authService.permissionsFor(person);
             String permissionSummary = permissions.stream()
                     .map(action -> action.name().replace('_', ' ').toLowerCase(Locale.ROOT))
