@@ -8,6 +8,22 @@ Prepared a reproducible, personal-data-free campus generator in 	ools/prepare_sa
 
 Run python tools/prepare_sample_campus.py from the project root to regenerate data/sample-campus.json. No names, IDs, emails, or database files are written to Git.
 
+### Populated local campus database, 27 December 2026
+
+Populated and validated a disposable staging copy (data/scar-sample-stage.mv.db) via opt-in SampleCampusIT (-Dscar.buildCampus=true) before backing up the prior roster-only database to data/scardb-before-campus-20261227.mv.db and installing the verified file to data/scardb.mv.db.
+
+| Entity | Count | Notes |
+| --- | ---: | --- |
+| Lecture rooms | 24 | Lecture Hall Building, Floors 1-4 (6 per floor) |
+| Laboratories | 40 | 5 lab buildings (Computing, Biology, Chemistry, Electronics, Fabrication), Floors 1-4 (2 per floor) |
+| Equipment & computers | 204 | Type-matched per room/lab; realistic AVAILABLE / OCCUPIED / UNDER_MAINTENANCE mix |
+| Lab assignments | 16 / 40 | 16 instructors assigned; 4 remain available for assignment demos |
+| Reservations | 110 | Past 3 weeks to next 2 weeks; CHECKED_OUT, CHECKED_IN, RESERVED, CANCELLED, RESCHEDULED |
+| Reservation audit events | 228 | Append-only lifecycle events with before/after snapshots |
+| Fault reports | 32 | OPEN, IN_PROGRESS, and RESOLVED; maintenance-linked items match UNDER_MAINTENANCE status |
+
+The offline pre-campus snapshot is kept at data/scardb-before-campus-20261227.mv.db. Both database files stay outside Git.
+
 ### Local sample preparation, 27 December 2026
 
 The local H2 file had no people, credentials or operational records to clear. An offline backup was verified against the original before loading. The workbook contained 241 distinct names. After excluding the six administrators by first and second name, a reproducible sample assigned 80 names to students and 20 to instructors. The supplied six administrators are separate. Emails, birth dates, student years and majors are fictitious.
