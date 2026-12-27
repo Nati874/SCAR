@@ -171,7 +171,7 @@ public class AuthService {
 
     private void validatePassword(char[] password) {
         if (password == null || password.length < 12 || password.length > 1024
-                || java.nio.CharBuffer.wrap(password).isBlank()) {
+                || java.nio.CharBuffer.wrap(password).chars().allMatch(Character::isWhitespace)) {
             throw new IllegalArgumentException(
                     "Password must contain between 12 and 1024 characters");
         }
