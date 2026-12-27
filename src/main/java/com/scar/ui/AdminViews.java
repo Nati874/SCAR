@@ -5,6 +5,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
 import javafx.scene.Node;
+import javafx.scene.text.Font;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
@@ -15,11 +16,22 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 final class AdminViews {
+    private static final Font REGULAR = InstructorDashboard.loadFont("/fonts/GlacialIndifference-Regular.otf", 15);
+    private static final Font BOLD = InstructorDashboard.loadFont("/fonts/GlacialIndifference-Bold.otf", 15);
+
     private AdminViews() {}
 
     static Label text(String value, String... styles) {
         Label label = new Label(value);
         label.getStyleClass().addAll(styles);
+        String style = styles.length == 0 ? "" : styles[0];
+        label.setFont(switch (style) {
+            case "headline", "number" -> new Font(BOLD.getName(), 34);
+            case "heading" -> new Font(BOLD.getName(), 21);
+            case "metric-label", "role" -> BOLD;
+            case "subtitle" -> new Font(REGULAR.getName(), 17);
+            default -> REGULAR;
+        });
         label.setWrapText(true);
         return label;
     }
@@ -81,12 +93,18 @@ final class AdminViews {
     }
 
     static HBox banner(String title, String subtitle, String asset) {
+        return banner(title, subtitle, asset, 124);
+    }
+
+    static HBox banner(String title, String subtitle, String asset, int height) {
         ImageView art = new ImageView(new Image(AdminViews.class.getResource(
-                "/images/" + asset + ".png").toExternalForm(), 360, 248, true, true));
+                "/images/" + asset + ".png").toExternalForm(), height * 3, height * 2, true, true));
         art.setPreserveRatio(true);
-        art.setFitWidth(180);
-        art.setFitHeight(124);
-        HBox banner = row(new VBox(7, text(title, "headline"), text(subtitle, "subtitle")), space(), art);
+        art.setFitWidth(height * 1.5);
+        art.setFitHeight(height);
+        VBox copy = new VBox(7, text(title, "headline"), text(subtitle, "subtitle"));
+        copy.setAlignment(Pos.CENTER_LEFT);
+        HBox banner = row(copy, space(), art);
         banner.getStyleClass().add("hero");
         var clip = new javafx.scene.shape.Rectangle();
         clip.widthProperty().bind(banner.widthProperty());

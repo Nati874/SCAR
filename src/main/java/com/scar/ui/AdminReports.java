@@ -38,7 +38,7 @@ final class AdminReports {
         if (item.status() == FaultReportStatus.OPEN) badge.getStyleClass().add("attention");
         if (item.status() == FaultReportStatus.RESOLVED) badge.getStyleClass().add("good");
         var card = panel(row(text("#" + id + "   " + item.resourceName(), "heading"), space(), badge),
-                text(report.location() + "   ?   " + report.reporter() + "   ?   " + DATE.format(item.reportedAt()), "muted"),
+                text(report.location() + "   |   " + report.reporter() + "   |   " + DATE.format(item.reportedAt()), "muted"),
                 text(item.details()));
         if (report.resolvedAt() != null) {
             card.getChildren().add(text("Resolved on " + DATE.format(report.resolvedAt()), "muted"));

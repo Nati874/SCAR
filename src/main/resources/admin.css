@@ -1,6 +1,7 @@
 .admin {
     -fx-background-color: #2A3748;
     -fx-font-family: "Glacial Indifference";
+    -fx-font-weight: normal;
     -fx-font-size: 15px;
 }
 .admin .surface {
@@ -15,12 +16,10 @@
     -fx-padding: 4 28;
     -fx-min-height: 130;
 }
-.hero .headline { -fx-text-fill: white; -fx-font-size: 32px; -fx-font-weight: bold; }
-.hero .subtitle { -fx-text-fill: white; -fx-font-size: 17px; }
-.admin .heading { -fx-font-size: 21px; -fx-font-weight: bold; }
-.admin .metric-label { -fx-font-weight: bold; }
+.hero .headline { -fx-text-fill: white; }
+.hero .subtitle { -fx-text-fill: white; }
 .admin .muted { -fx-text-fill: #57687D; -fx-font-size: 14px; }
-.admin .number { -fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: #01657D; }
+.admin .number { -fx-text-fill: #01657D; }
 .admin .track {
     -fx-min-height: 10;
     -fx-max-height: 10;
@@ -29,7 +28,7 @@
 }
 .admin .panel { -fx-padding: 17 18; }
 .admin .brand { -fx-font-family: "Bodoni Moda"; -fx-font-size: 32px; -fx-text-fill: white; }
-.admin .role { -fx-text-fill: #97DDC9; -fx-font-size: 13px; -fx-font-weight: bold; }
+.admin .role { -fx-text-fill: #97DDC9; -fx-font-size: 13px; }
 .admin .nav {
     -fx-background-color: transparent;
     -fx-background-radius: 24;
@@ -40,7 +39,7 @@
     -fx-cursor: hand;
 }
 .admin .nav:hover, .admin .nav:focused { -fx-background-color: #405774; }
-.admin .nav:selected { -fx-background-color: #101A28; -fx-font-weight: bold; }
+.admin .nav:selected { -fx-background-color: #101A28; }
 .admin .nav:selected SVGPath { -fx-stroke: #FF7A7A; }
 .admin .titled-pane > .title {
     -fx-background-color: #E0EDFF;

@@ -30,29 +30,33 @@ final class AdminOverview {
                 metric("Active faults", data.pending() + data.inProgress(), data.pending() + " pending"));
         long total = bookings.totalBookings();
         VBox activity = panel(row(text("Reservations", "heading"), space(), text("Last 7 days", "status")),
-                text(total + " bookings   /   " + bookings.roomBookings() + " room   /   "
+                text(total + (total == 1 ? " booking" : " bookings") + "   /   " + bookings.roomBookings() + " room   /   "
                         + bookings.equipmentBookings() + " equipment", "muted"),
                 bar("Reserved", bookings.reserved(), total, BLUE),
                 bar("Checked in", bookings.checkedIn(), total, "#01657D"),
                 bar("Checked out", bookings.checkedOut(), total, GREEN),
                 bar("Cancelled", bookings.cancelled(), total, CORAL));
+        VBox legend = new VBox(12, key("Pending", data.pending(), CORAL),
+                key("In progress", data.inProgress(), BLUE), key("Resolved", data.resolved(), GREEN));
+        HBox.setHgrow(legend, Priority.ALWAYS);
+        legend.setAlignment(Pos.CENTER_LEFT);
         VBox faults = panel(text("Fault reports", "heading"), text("All reports by status", "muted"),
-                row(ring(data), new VBox(12,
-                        key("Pending", data.pending(), CORAL),
-                        key("In progress", data.inProgress(), BLUE),
-                        key("Resolved", data.resolved(), GREEN))));
+                row(ring(data), legend));
         for (VBox chart : new VBox[]{activity, faults}) {
             chart.setPrefWidth(410);
             HBox.setHgrow(chart, Priority.ALWAYS);
         }
-        return new VBox(18, banner("Welcome, " + name + "!", "Campus facilities at a glance",
-                "instructor-secure-data"), stats, row(activity, faults));
+        var hero = banner("Welcome, " + name + "!", "Campus facilities at a glance",
+                "instructor-secure-data", 166);
+        activity.setSpacing(16);
+        faults.setSpacing(16);
+        return new VBox(22, hero, stats, row(activity, faults));
     }
 
     private static VBox metric(String title, long count, String note) {
         VBox box = panel(text(title, "metric-label"), text(String.valueOf(count), "number"), text(note, "muted"));
         box.setPrefWidth(185);
-        box.setSpacing(4);
+        box.setSpacing(8);
         HBox.setHgrow(box, Priority.ALWAYS);
         return box;
     }

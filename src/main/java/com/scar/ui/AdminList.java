@@ -58,7 +58,7 @@ final class AdminList<T> extends VBox {
             var next = action("Next", () -> show(matches, end), "secondary");
             previous.setDisable(start == 0);
             next.setDisable(end == matches.size());
-            rows.getChildren().add(row(text((start + 1) + " ? " + end + " of " + matches.size()),
+            rows.getChildren().add(row(text((start + 1) + " to " + end + " of " + matches.size()),
                     space(), previous, next));
         }
         matches.subList(start, end).forEach(item -> rows.getChildren().add(render.apply(item)));

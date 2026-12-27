@@ -46,8 +46,6 @@ public final class AdminDashboard extends BorderPane {
         this.catalog = catalog;
         this.facilities = facilities;
         this.faults = faults;
-        InstructorDashboard.loadFont("/fonts/GlacialIndifference-Regular.otf", 15);
-        InstructorDashboard.loadFont("/fonts/GlacialIndifference-Bold.otf", 15);
         InstructorDashboard.loadFont("/fonts/BodoniModa-Regular.ttf", 32);
         getStyleClass().addAll("admin", "instructor-page");
         getStylesheets().addAll(getClass().getResource("/instructor-pages.css").toExternalForm(),
@@ -169,7 +167,7 @@ public final class AdminDashboard extends BorderPane {
     }
 
     private <T> void load(Supplier<T> fetch, Consumer<T> render) {
-        scroll.setContent(text("Loading?", "muted"));
+        scroll.setContent(text("Loading...", "muted"));
         run(fetch, render);
     }
 
