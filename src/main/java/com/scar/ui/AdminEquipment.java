@@ -17,14 +17,14 @@ record AdminEquipment(Admin actor, FacilityService facilities, AdminDashboard da
         var list = new AdminList<>(data.devices(), "Search equipment, models or locations",
                 item -> item.name() + " " + description(item), item -> status(item.status()),
                 this::card, "All equipment", "Available", "Occupied", "Under maintenance");
-        return new VBox(16, banner("Equipment", data.devices().size() + " registered devices",
+        return new VBox(16, banner("Equipment", data.devices().size() + (data.devices().size() == 1 ? " registered device" : " registered devices"),
                 "desktop-computer-pana"), data.labs().isEmpty()
                 ? text("Create a laboratory in Rooms to add computers.", "muted") : addComputer(data), list);
     }
 
     private String description(Device item) {
         return item.type() + (item.model() == null || item.model().isBlank() ? "" : " / " + item.model())
-                + "   ?   " + item.location() + "   ?   #" + item.id();
+                + "   |   " + item.location() + "   |   #" + item.id();
     }
 
     private VBox card(Device item) {

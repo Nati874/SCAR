@@ -48,6 +48,6 @@ final class AdminAssignments {
             return card;
         }, "All labs", "Unassigned", "Assigned");
         return new VBox(16, banner("Lab assignments", data.available().size()
-                + " instructors without a laboratory", "Laboratory-rafiki"), list);
+                + (data.available().size() == 1 ? " instructor" : " instructors") + " without a laboratory", "Laboratory-rafiki"), list);
     }
 }

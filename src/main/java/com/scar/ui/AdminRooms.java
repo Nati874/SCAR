@@ -19,7 +19,7 @@ record AdminRooms(Admin actor, FacilityService facilities, AdminDashboard dashbo
         var list = new AdminList<>(rooms, "Search by room, type or block",
                 room -> room.getName() + " " + type(room) + " " + room.getBlock(),
                 room -> status(room.getStatus()), this::card, "All rooms", "Available", "Occupied", "Under maintenance");
-        return new VBox(16, banner("Rooms", rooms.size() + " rooms on campus", "college-class-bro"),
+        return new VBox(16, banner("Rooms", rooms.size() + (rooms.size() == 1 ? " room" : " rooms") + " on campus", "college-class-bro"),
                 editor(null), list);
     }
 
@@ -36,8 +36,8 @@ record AdminRooms(Admin actor, FacilityService facilities, AdminDashboard dashbo
 
     private TitledPane editor(Room room) {
         boolean create = room == null;
-        var name = field("Room name", create ? "" : room.getName());
-        var block = field("Block", create ? "" : room.getBlock());
+        var name = field(create ? "New room name" : "Room name", create ? "" : room.getName());
+        var block = field(create ? "New block" : "Block", create ? "" : room.getBlock());
         var state = statuses(create ? ResourceStatus.AVAILABLE : room.getStatus());
         var kind = new ComboBox<String>();
         kind.setAccessibleText("Room type");
