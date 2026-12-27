@@ -4,6 +4,9 @@ import com.scar.service.AdminCatalog.Overview;
 import javafx.animation.ScaleTransition;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Dialog;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -14,6 +17,9 @@ import javafx.scene.shape.Arc;
 import javafx.scene.shape.Circle;
 import javafx.util.Duration;
 
+import java.time.LocalDate;
+import java.util.function.BiConsumer;
+
 import static com.scar.ui.AdminViews.*;
 
 final class AdminOverview {
@@ -21,7 +27,8 @@ final class AdminOverview {
     private static final String BLUE = "#347BC1";
     private static final String GREEN = "#279678";
 
-    static VBox page(String name, Overview data) {
+    static VBox page(String name, Overview data, LocalDate from, LocalDate through,
+                     BiConsumer<LocalDate, LocalDate> apply) {
         var bookings = data.bookings();
         HBox stats = row(
                 metric("Rooms", data.rooms(), data.available() + " available"),
@@ -29,7 +36,10 @@ final class AdminOverview {
                 metric("Labs assigned", data.assigned(), (data.labs() - data.assigned()) + " unassigned"),
                 metric("Active faults", data.pending() + data.inProgress(), data.pending() + " pending"));
         long total = bookings.totalBookings();
-        VBox activity = panel(row(text("Reservations", "heading"), space(), text("Last 7 days", "status")),
+        VBox activity = panel(row(text("Reservations", "heading"), space(), action("Dates", () -> {
+            chooseDates(stats, from, through, apply);
+        }, "secondary")),
+                text(from + " to " + through, "muted"),
                 text(total + (total == 1 ? " booking" : " bookings") + "   /   " + bookings.roomBookings() + " room   /   "
                         + bookings.equipmentBookings() + " equipment", "muted"),
                 bar("Reserved", bookings.reserved(), total, BLUE),
@@ -51,6 +61,27 @@ final class AdminOverview {
         activity.setSpacing(16);
         faults.setSpacing(16);
         return new VBox(22, hero, stats, row(activity, faults));
+    }
+
+    private static void chooseDates(Node owner, LocalDate from, LocalDate through,
+                                    BiConsumer<LocalDate, LocalDate> apply) {
+        var start = new DatePicker(from);
+        var end = new DatePicker(through);
+        var dialog = new Dialog<ButtonType>();
+        dialog.initOwner(owner.getScene().getWindow());
+        dialog.setTitle("Reservation dates");
+        dialog.setHeaderText("Count reservations starting in this date range");
+        start.setEditable(false);
+        end.setEditable(false);
+        dialog.getDialogPane().setContent(row(text("From"), start, text("Through"), end));
+        dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.getDialogPane().lookupButton(ButtonType.OK).disableProperty().bind(
+                javafx.beans.binding.Bindings.createBooleanBinding(() -> start.getValue() == null
+                        || end.getValue() == null || start.getValue().isAfter(end.getValue()),
+                        start.valueProperty(), end.valueProperty()));
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) == ButtonType.OK) {
+            apply.accept(start.getValue(), end.getValue());
+        }
     }
 
     private static VBox metric(String title, long count, String note) {

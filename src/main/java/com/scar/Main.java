@@ -3,6 +3,7 @@ package com.scar;
 import com.scar.ui.AdminDashboard;
 import com.scar.service.AdminCatalog;
 import com.scar.service.AdminAccounts;
+import com.scar.service.ReservationAuditService;
 import com.scar.service.PasswordChangeRequired;
 import com.scar.model.Admin;
 import com.scar.model.Instructor;
@@ -476,6 +477,7 @@ public final class Main {
                 AdminDashboard dashboard = new AdminDashboard(admin,
                         applicationContext.getBean(AdminCatalog.class), facilityService, faultReportService,
                         applicationContext.getBean(AdminAccounts.class), authService,
+                        applicationContext.getBean(ReservationAuditService.class),
                         (feedback, button) -> showChangePasswordDialog(admin, feedback, button),
                         () -> {
                             userSession.signOut();

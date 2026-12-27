@@ -3,6 +3,7 @@ package com.scar.ui;
 import com.scar.model.Admin;
 import com.scar.service.AdminCatalog;
 import com.scar.service.AdminAccounts;
+import com.scar.service.ReservationAuditService;
 import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
 import com.scar.service.FaultReportService;
@@ -28,11 +29,13 @@ import java.util.function.Supplier;
 import static com.scar.ui.AdminViews.*;
 
 public final class AdminDashboard extends BorderPane {
+    private LocalDate from = LocalDate.now().minusDays(6);
+    private LocalDate through = LocalDate.now();
     private final Admin admin;
     private final AdminCatalog catalog;
     private final FacilityService facilities;
     private final FaultReportService faults;
-    private final VBox sidebar = new VBox(10);
+    private final VBox sidebar = new VBox(5);
     private final List<Button> links = new ArrayList<>();
     private final Label title = text("", "heading");
     private final Label notice = text("", "notice");
@@ -44,14 +47,14 @@ public final class AdminDashboard extends BorderPane {
 
     public AdminDashboard(Admin admin, AdminCatalog catalog, FacilityService facilities,
                           FaultReportService faults, AdminAccounts accounts, AuthService auth,
-                          BiConsumer<Label, Button> changePassword,
+                          ReservationAuditService audit, BiConsumer<Label, Button> changePassword,
                           Runnable signOut) {
-        this(admin, catalog, facilities, faults, accounts, auth, changePassword, signOut, "Overview", false);
+        this(admin, catalog, facilities, faults, accounts, auth, audit, changePassword, signOut, "Overview", false);
     }
 
     AdminDashboard(Admin admin, AdminCatalog catalog, FacilityService facilities,
                    FaultReportService faults, AdminAccounts accounts, AuthService auth,
-                   BiConsumer<Label, Button> changePassword,
+                   ReservationAuditService audit, BiConsumer<Label, Button> changePassword,
                    Runnable signOut, String section, boolean collapsed) {
         this.admin = admin;
         this.catalog = catalog;
@@ -70,11 +73,22 @@ public final class AdminDashboard extends BorderPane {
         HBox toggleRow = new HBox(toggle);
         toggleRow.setPadding(new Insets(0, 0, 14, 9));
         link("Overview", "M2 2H9V9H2ZM13 2H20V9H13ZM2 13H9V20H2ZM13 13H20V20H13Z",
-                () -> load(() -> catalog.overview(admin, LocalDate.now()),
-                        data -> display(AdminOverview.page(admin.getFirstName(), data))));
+                () -> load(() -> catalog.overview(admin, from, through),
+                        data -> display(AdminOverview.page(admin.getFirstName(), data, from, through,
+                                (start, end) -> {
+                                    from = start;
+                                    through = end;
+                                    reload.run();
+                                }))));
         link("Users", "M8 2A4 4 0 1 0 8 10A4 4 0 1 0 8 2M1 20Q1 13 8 13T15 20M15 3Q22 6 15 10M16 13Q22 14 22 20",
                 () -> load(() -> accounts.directory(admin),
                         users -> display(new AdminUsers(admin, accounts, auth, this, changePassword == null).page(users))));
+        link("History", "M2 10A9 9 0 1 1 5 18M2 4V10H8M12 6V12L16 14",
+                () -> {
+                    var history = new AdminHistory(admin, audit, this);
+                    display(history.page());
+                    history.search();
+                });
         link("Rooms", "M2 20H21M5 20V3H17V20M13 12H14",
                 () -> load(() -> facilities.getRooms(admin),
                         rooms -> display(new AdminRooms(admin, facilities, this).page(rooms))));
@@ -218,6 +232,10 @@ public final class AdminDashboard extends BorderPane {
             operation.run();
             return message;
         }, this::saved);
+    }
+
+    void message(String value) {
+        notice.setText(value);
     }
 
     <T> void run(Supplier<T> operation, Consumer<T> success) {

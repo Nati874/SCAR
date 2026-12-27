@@ -4,6 +4,7 @@ import com.scar.ScarApplication;
 import com.scar.model.Admin;
 import com.scar.service.AdminCatalog;
 import com.scar.service.AdminAccounts;
+import com.scar.service.ReservationAuditService;
 import com.scar.service.AuthService;
 import com.scar.service.FacilityService;
 import com.scar.service.FaultReportService;
@@ -64,6 +65,7 @@ public final class AdminDashboardApp {
             var dashboard = new AdminDashboard(admin, context.getBean(AdminCatalog.class),
                     context.getBean(FacilityService.class), context.getBean(FaultReportService.class),
                     context.getBean(AdminAccounts.class), context.getBean(AuthService.class),
+                    context.getBean(ReservationAuditService.class),
                     null, Platform::exit, option("section", "Overview"),
                     getParameters().getRaw().contains("--collapsed"));
             var scene = new Scene(dashboard, width, height);
