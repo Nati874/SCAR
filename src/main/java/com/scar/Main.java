@@ -1,6 +1,10 @@
 package com.scar;
 
+import com.scar.model.Action;
+import com.scar.model.Admin;
+import com.scar.model.Instructor;
 import com.scar.model.Person;
+import com.scar.model.Student;
 import com.scar.service.AuthenticationException;
 import com.scar.service.AuthService;
 import com.scar.service.UserSession;
@@ -11,8 +15,11 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.scene.control.Dialog;
 import javafx.scene.control.Hyperlink;
+import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 import javafx.scene.image.Image;
@@ -20,6 +27,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
@@ -44,6 +52,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 
 public final class Main {
     private Main() {
@@ -66,6 +78,9 @@ public final class Main {
         private AuthService authService;
         private UserSession userSession;
         private Font uiBoldFont;
+        private Stage primaryStage;
+        private Image loginIllustration;
+        private Image loginSidebarBackground;
 
         @Override
         public void init() {
@@ -79,31 +94,28 @@ public final class Main {
 
         @Override
         public void start(Stage primaryStage) {
+            this.primaryStage = primaryStage;
             loadFont("/fonts/GlacialIndifference-Regular.otf");
             uiBoldFont = loadFont("/fonts/GlacialIndifference-Bold.otf");
             loadFont("/fonts/BodoniModa-Regular.ttf");
-            Image illustration = loadImage(
+            loginIllustration = loadImage(
                     "/images/login-sidebar-illustration.png",
                     "Login sidebar illustration"
             );
-            Image sidebarBackground = loadImage(
+            loginSidebarBackground = loadImage(
                     "/images/login-sidebar-gradient.png",
                     "Login sidebar background"
             );
-            BorderPane page = createLoginPage(illustration, sidebarBackground);
-            Scene scene = new Scene(page, SCREEN_WIDTH, SCREEN_HEIGHT);
-
-            primaryStage.setTitle("SCAR | Sign In");
-            primaryStage.setScene(scene);
             primaryStage.setMinWidth(800);
             primaryStage.setMinHeight(500);
+            showLoginScreen();
             primaryStage.show();
 
             Path screenshotPath = getScreenshotPath();
             if (screenshotPath != null) {
                 Platform.runLater(() -> {
                     try {
-                        saveScreenshot(scene, screenshotPath);
+                        saveScreenshot(primaryStage.getScene(), screenshotPath);
                     } catch (IOException exception) {
                         throw new IllegalStateException(
                                 "Could not save login screen screenshot", exception);
@@ -147,6 +159,15 @@ public final class Main {
             page.setCenter(content);
             page.setStyle("-fx-background-color: #F3F5F9;");
             return page;
+        }
+
+        private void showLoginScreen() {
+            primaryStage.setTitle("SCAR | Sign In");
+            primaryStage.setScene(new Scene(
+                    createLoginPage(loginIllustration, loginSidebarBackground),
+                    SCREEN_WIDTH,
+                    SCREEN_HEIGHT
+            ));
         }
 
         private StackPane createLoginSidebar(Image illustration, Image background) {
@@ -230,11 +251,6 @@ public final class Main {
             resetPassword.setFont(Font.font(UI_FONT, 15));
             resetPassword.setTextFill(Color.web("#555555"));
             resetPassword.setAccessibleText("Reset password");
-            resetPassword.setOnAction(event -> setFeedback(
-                    feedback,
-                    "Password reset is not available yet. Contact support.",
-                    "#555555"
-            ));
             HBox resetRow = new HBox(resetPassword);
             resetRow.setAlignment(Pos.CENTER);
             feedback.setTextAlignment(TextAlignment.CENTER);
@@ -250,6 +266,8 @@ public final class Main {
                             + "-fx-background-radius: 12px;"
                             + "-fx-cursor: hand;"
             );
+            resetPassword.setOnAction(event ->
+                    showAdministratorPasswordReset(feedback, loginButton));
             loginButton.setOnAction(event -> {
                 setFeedback(feedback, "", "#a63e38");
                 String email = emailField.getText().trim();
@@ -289,10 +307,20 @@ public final class Main {
             setFeedback(feedback, "Signing in...", NAVY);
             authenticationTask.setOnSucceeded(event -> {
                 Person person = authenticationTask.getValue();
-                userSession.signIn(person);
-                setFeedback(feedback, "Signed in as " + person.getFirstName() + ".", "#28643b");
-                passwordField.clear();
-                loginButton.setDisable(false);
+                try {
+                    userSession.signIn(person);
+                    passwordField.clear();
+                    showAuthenticatedHome(person);
+                } catch (RuntimeException failure) {
+                    userSession.signOut();
+                    LOGGER.error("Could not load authenticated user permissions", failure);
+                    setFeedback(
+                            feedback,
+                            "Sign in succeeded, but account permissions could not be loaded.",
+                            "#a63e38"
+                    );
+                    loginButton.setDisable(false);
+                }
             });
             authenticationTask.setOnFailed(event -> {
                 Throwable failure = authenticationTask.getException();
@@ -312,6 +340,274 @@ public final class Main {
             Thread authenticationThread = new Thread(authenticationTask, "scar-login-authentication");
             authenticationThread.setDaemon(true);
             authenticationThread.start();
+        }
+
+        private void showAuthenticatedHome(Person person) {
+            Set<Action> permissions = authService.permissionsFor(person);
+            String permissionSummary = permissions.stream()
+                    .map(action -> action.name().replace('_', ' ').toLowerCase(Locale.ROOT))
+                    .sorted()
+                    .collect(java.util.stream.Collectors.joining(", "));
+
+            Label heading = new Label("Welcome, " + person.getFirstName());
+            heading.setFont(Font.font(uiBoldFont.getName(), 32));
+            heading.setTextFill(Color.web(CORAL));
+
+            Label role = new Label(roleName(person));
+            role.setFont(Font.font(uiBoldFont.getName(), 20));
+            role.setTextFill(Color.web(NAVY));
+
+            Label account = new Label(person.getEmail());
+            account.setFont(Font.font(UI_FONT, 15));
+            account.setTextFill(Color.web("#555555"));
+
+            Label accessHeading = new Label("Authorized actions");
+            accessHeading.setFont(Font.font(uiBoldFont.getName(), 17));
+            Label access = new Label(permissionSummary);
+            access.setWrapText(true);
+            access.setMaxWidth(620);
+            access.setFont(Font.font(UI_FONT, 14));
+
+            Label progress = new Label(
+                    "Your role and permissions come from your saved account. "
+                            + "Reservation, room, and report screens are being connected next."
+            );
+            progress.setWrapText(true);
+            progress.setMaxWidth(620);
+            progress.setTextFill(Color.web("#555555"));
+
+            Label feedback = new Label();
+            feedback.setWrapText(true);
+
+            Button changePassword = new Button("Change Password");
+            Button signOut = new Button("Sign Out");
+            changePassword.setOnAction(event ->
+                    showChangePasswordDialog(person, feedback, changePassword));
+            signOut.setOnAction(event -> {
+                userSession.signOut();
+                showLoginScreen();
+            });
+
+            HBox actions = new HBox(12, changePassword, signOut);
+            actions.setAlignment(Pos.CENTER);
+            VBox content = new VBox(14,
+                    heading, role, account, accessHeading, access, progress, feedback, actions);
+            content.setAlignment(Pos.CENTER);
+            content.setPadding(new Insets(36));
+            content.setMaxWidth(720);
+
+            BorderPane page = new BorderPane(content);
+            page.setStyle("-fx-background-color: #F3F5F9;");
+            primaryStage.setTitle("SCAR | " + roleName(person));
+            primaryStage.setScene(new Scene(page, SCREEN_WIDTH, SCREEN_HEIGHT));
+        }
+
+        private String roleName(Person person) {
+            if (person instanceof Admin) {
+                return "Administrator";
+            }
+            if (person instanceof Instructor) {
+                return "Instructor";
+            }
+            if (person instanceof Student) {
+                return "Student";
+            }
+            throw new IllegalStateException("The authenticated account has an unsupported role");
+        }
+
+        private void showChangePasswordDialog(Person person, Label feedback, Button submitButton) {
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.initOwner(primaryStage);
+            dialog.setTitle("Change Password");
+            dialog.setHeaderText("Verify your current password to choose a new one.");
+            ButtonType saveButton = new ButtonType("Save Password", ButtonBar.ButtonData.OK_DONE);
+            dialog.getDialogPane().getButtonTypes().addAll(saveButton, ButtonType.CANCEL);
+
+            PasswordField currentPassword = passwordField("Current password");
+            PasswordField newPassword = passwordField("New password (at least 12 characters)");
+            PasswordField confirmPassword = passwordField("Confirm new password");
+            dialog.getDialogPane().setContent(passwordForm(
+                    currentPassword, newPassword, confirmPassword));
+
+            Optional<ButtonType> result = dialog.showAndWait();
+            if (result.isEmpty() || result.get() != saveButton) {
+                currentPassword.clear();
+                newPassword.clear();
+                confirmPassword.clear();
+                return;
+            }
+
+            char[] currentValue = currentPassword.getText().toCharArray();
+            char[] newValue = newPassword.getText().toCharArray();
+            char[] confirmation = confirmPassword.getText().toCharArray();
+            currentPassword.clear();
+            newPassword.clear();
+            confirmPassword.clear();
+            if (newValue.length < 12 || newValue.length > 1024) {
+                clearPasswords(currentValue, newValue, confirmation);
+                setFeedback(feedback, "New passwords must contain 12 to 1024 characters.", "#a63e38");
+                return;
+            }
+            if (!Arrays.equals(newValue, confirmation)) {
+                clearPasswords(currentValue, newValue, confirmation);
+                setFeedback(feedback, "The new passwords do not match.", "#a63e38");
+                return;
+            }
+            Arrays.fill(confirmation, '\0');
+
+            Task<Void> task = new Task<>() {
+                @Override
+                protected Void call() {
+                    authService.changePassword(person.getEmail(), currentValue, newValue);
+                    return null;
+                }
+            };
+            submitButton.setDisable(true);
+            setFeedback(feedback, "Updating password...", NAVY);
+            task.setOnSucceeded(event -> {
+                submitButton.setDisable(false);
+                setFeedback(feedback, "Password updated. Use the new password next time you sign in.",
+                        "#28643b");
+            });
+            task.setOnFailed(event -> {
+                submitButton.setDisable(false);
+                Throwable failure = task.getException();
+                if (failure instanceof AuthenticationException) {
+                    setFeedback(feedback, "Current password could not be verified.", "#a63e38");
+                } else if (failure instanceof IllegalArgumentException) {
+                    setFeedback(feedback, failure.getMessage(), "#a63e38");
+                } else {
+                    LOGGER.error("Password update failed", failure);
+                    setFeedback(feedback, "Password update is temporarily unavailable.", "#a63e38");
+                }
+            });
+            Thread passwordThread = new Thread(task, "scar-password-change");
+            passwordThread.setDaemon(true);
+            passwordThread.start();
+        }
+
+        private void showAdministratorPasswordReset(Label feedback, Button loginButton) {
+            Dialog<ButtonType> dialog = new Dialog<>();
+            dialog.initOwner(primaryStage);
+            dialog.setTitle("Reset Password");
+            dialog.setHeaderText(
+                    "For local account recovery, an administrator must verify their account.");
+            ButtonType resetButton = new ButtonType("Reset Password", ButtonBar.ButtonData.OK_DONE);
+            dialog.getDialogPane().getButtonTypes().addAll(resetButton, ButtonType.CANCEL);
+
+            TextField administratorEmail = new TextField();
+            administratorEmail.setPromptText("Administrator email");
+            PasswordField administratorPassword = passwordField("Administrator password");
+            TextField accountEmail = new TextField();
+            accountEmail.setPromptText("Account email to reset");
+            PasswordField newPassword = passwordField("Temporary password (at least 12 characters)");
+            PasswordField confirmPassword = passwordField("Confirm temporary password");
+            GridPane form = new GridPane();
+            form.setHgap(10);
+            form.setVgap(10);
+            form.addRow(0, new Label("Administrator email"), administratorEmail);
+            form.addRow(1, new Label("Administrator password"), administratorPassword);
+            form.addRow(2, new Label("Account email"), accountEmail);
+            form.addRow(3, new Label("Temporary password"), newPassword);
+            form.addRow(4, new Label("Confirm password"), confirmPassword);
+            dialog.getDialogPane().setContent(form);
+
+            Optional<ButtonType> result = dialog.showAndWait();
+            if (result.isEmpty() || result.get() != resetButton) {
+                administratorPassword.clear();
+                newPassword.clear();
+                confirmPassword.clear();
+                return;
+            }
+
+            String adminEmailValue = administratorEmail.getText().trim();
+            String targetEmailValue = accountEmail.getText().trim();
+            char[] adminPasswordValue = administratorPassword.getText().toCharArray();
+            char[] newPasswordValue = newPassword.getText().toCharArray();
+            char[] confirmation = confirmPassword.getText().toCharArray();
+            administratorPassword.clear();
+            newPassword.clear();
+            confirmPassword.clear();
+            if (!isValidEmail(adminEmailValue) || !isValidEmail(targetEmailValue)) {
+                clearPasswords(adminPasswordValue, newPasswordValue, confirmation);
+                setFeedback(feedback, "Enter valid administrator and account emails.", "#a63e38");
+                return;
+            }
+            if (newPasswordValue.length < 12 || newPasswordValue.length > 1024) {
+                clearPasswords(adminPasswordValue, newPasswordValue, confirmation);
+                setFeedback(feedback, "Temporary passwords must contain 12 to 1024 characters.",
+                        "#a63e38");
+                return;
+            }
+            if (!Arrays.equals(newPasswordValue, confirmation)) {
+                clearPasswords(adminPasswordValue, newPasswordValue, confirmation);
+                setFeedback(feedback, "The temporary passwords do not match.", "#a63e38");
+                return;
+            }
+            Arrays.fill(confirmation, '\0');
+
+            Task<Void> task = new Task<>() {
+                @Override
+                protected Void call() {
+                    authService.adminResetPassword(
+                            adminEmailValue, adminPasswordValue, targetEmailValue, newPasswordValue);
+                    return null;
+                }
+            };
+            loginButton.setDisable(true);
+            setFeedback(feedback, "Verifying administrator and updating password...", NAVY);
+            task.setOnSucceeded(event -> {
+                loginButton.setDisable(false);
+                setFeedback(feedback, "Password reset. Sign in with the temporary password.",
+                        "#28643b");
+            });
+            task.setOnFailed(event -> {
+                loginButton.setDisable(false);
+                Throwable failure = task.getException();
+                if (failure instanceof AuthenticationException) {
+                    setFeedback(feedback, "Administrator credentials could not be verified.",
+                            "#a63e38");
+                } else if (failure instanceof SecurityException) {
+                    setFeedback(feedback, "Password recovery requires an administrator account.",
+                            "#a63e38");
+                } else if (failure instanceof IllegalArgumentException) {
+                    setFeedback(feedback, failure.getMessage(), "#a63e38");
+                } else {
+                    LOGGER.error("Administrator password reset failed", failure);
+                    setFeedback(feedback, "Password reset is temporarily unavailable.", "#a63e38");
+                }
+            });
+            Thread resetThread = new Thread(task, "scar-admin-password-reset");
+            resetThread.setDaemon(true);
+            resetThread.start();
+        }
+
+        private PasswordField passwordField(String prompt) {
+            PasswordField field = new PasswordField();
+            field.setPromptText(prompt);
+            field.setAccessibleText(prompt);
+            return field;
+        }
+
+        private VBox passwordForm(PasswordField current, PasswordField next, PasswordField confirm) {
+            VBox form = new VBox(10,
+                    current,
+                    next,
+                    confirm,
+                    new Label("Passwords must contain 12 to 1024 characters."));
+            form.setPadding(new Insets(8));
+            form.setPrefWidth(420);
+            return form;
+        }
+
+        private void clearPasswords(char[]... passwords) {
+            for (char[] password : passwords) {
+                Arrays.fill(password, '\0');
+            }
+        }
+
+        private boolean isValidEmail(String email) {
+            return email != null && email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
         }
 
         private void styleInput(TextField field) {
