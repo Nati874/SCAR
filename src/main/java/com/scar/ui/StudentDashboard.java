@@ -552,14 +552,14 @@ public class StudentDashboard extends BorderPane {
 
     private HBox sectionHeader(Section section) {
         String illustration = switch (section) {
-            case RESERVE -> "desktop-computer-pana";
-            case RESERVATIONS -> "instructor-time-management";
+            case RESERVE -> "Laboratory-rafiki";
+            case RESERVATIONS -> "Studying-rafiki";
             case REPORT_FAULT -> "instructor-maintenance";
-            case PROFILE -> "instructor-secure-data";
+            case PROFILE -> "Studying-bro";
             default -> throw new IllegalArgumentException("No banner for " + section);
         };
-        ImageView art = imageView("/images/" + illustration + ".png", section.pageTitle);
-        art.setFitHeight(112);
+        ImageView art = imageView("/images/" + illustration + ".png", section.pageTitle, 288);
+        art.setFitHeight(section == Section.REPORT_FAULT ? 112 : 144);
         art.setFitWidth(152);
         Label description = styledLabel(section.description, 14, NAVY, false);
         description.setWrapText(true);
@@ -1379,11 +1379,15 @@ public class StudentDashboard extends BorderPane {
     }
 
     private ImageView imageView(String resourcePath, String description) {
+        return imageView(resourcePath, description, 0);
+    }
+
+    private ImageView imageView(String resourcePath, String description, int decodeWidth) {
         try (InputStream stream = StudentDashboard.class.getResourceAsStream(resourcePath)) {
             if (stream == null) {
                 throw new IllegalStateException("Missing dashboard illustration: " + resourcePath);
             }
-            Image image = new Image(stream);
+            Image image = new Image(stream, decodeWidth, 0, true, true);
             if (image.isError()) {
                 throw new IllegalStateException(
                         "Could not load dashboard illustration: " + resourcePath, image.getException());
